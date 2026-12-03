@@ -1,0 +1,83 @@
+{
+  "id": "./",
+  "name": "عيادة الحكيم — حجز مواعيد طب وجراحة الجلد",
+  "short_name": "عيادة الحكيم",
+  "description": "احجز موعدك في عيادة الحكيم لطب وجراحة الجلد بغرداية عبر الروابط الرسمية: استشارات، جراحة جلدية، تجميل، ليزر وعلاج تساقط الشعر. يعمل التطبيق دون اتصال.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "background_color": "#F6F2E9",
+  "theme_color": "#062B26",
+  "categories": ["medical", "health", "lifestyle"],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icons/icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "حجز موعد جديد",
+      "short_name": "حجز",
+      "description": "انتقل مباشرة إلى معالج حجز المواعيد",
+      "url": "./index.html#booking",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "روابط الحجز",
+      "short_name": "حجزك",
+      "description": "روابط الحجز الرسمية للعيادة وإدارة الموعد",
+      "url": "./index.html#appointments",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "تواصل معنا",
+      "short_name": "اتصل",
+      "description": "هاتف العيادة والواتساب والموقع",
+      "url": "./index.html#contact",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
