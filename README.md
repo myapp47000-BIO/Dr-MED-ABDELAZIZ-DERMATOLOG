@@ -182,8 +182,9 @@ var CACHE_NAME = "hakim-clinic-v1.1.11";
 6. من DevTools ← Application: تحقق من Manifest وService Worker، ثم فعّل وضع Offline وأعد التحميل وتأكد من ظهور الصور.
 
 ---
+![Image Alt]( https://github.com/myapp47000-BIO/Dr-MED-ABDELAZIZ-DERMATOLOG/blob/7fb776ebbe6c729fe7ee0b0a498c1ab22df032ff/%D9%84%D9%88%D9%82%D9%88%20%D8%A7%D9%84%D8%B9%D9%8A%D8%A7%D8%AF%D8%A9.jpg
+)
 
-## المصدر والترخيص
 
 - بيانات العيادة: تطبيق العيادة الرسمي على Jotform.
 - الخطوط: Cairo وReadex Pro (SIL Open Font License) عبر Google Fonts، مستضافة محليًا.
