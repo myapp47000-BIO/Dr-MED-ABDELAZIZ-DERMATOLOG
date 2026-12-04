@@ -24,9 +24,16 @@
     announce:{ar:"احجز استشارتك داخل التطبيق، أو تواصل مع العيادة عبر <strong>واتساب</strong> أو <strong>الهاتف</strong> لحجز بقية الخدمات",fr:"Réservez votre consultation dans l'application, ou contactez la clinique par <strong>WhatsApp</strong> ou <strong>téléphone</strong> pour les autres services."},
     book_now:{ar:"احجز موعدًا",fr:"Rendez-vous"},
     nav_home:{ar:"الرئيسية",fr:"Accueil"},nav_services:{ar:"الخدمات",fr:"Services"},nav_clinic:{ar:"العيادة",fr:"Clinique"},nav_booking:{ar:"الحجز",fr:"Réservation"},nav_mybooking:{ar:"حجزك",fr:"Mes RDV"},nav_contact:{ar:"اتصل بنا",fr:"Contact"},
+    nav_book_short:{ar:"حجز",fr:"RDV"},nav_call:{ar:"اتصل",fr:"Appel"},
+    brand_full:{ar:"عيادة الحكيم عبد العزيز م، أخصائي الأمراض الجلدية والتناسلية والليزر",fr:"Clinique El Hakim Abdelaziz M., spécialiste en dermatologie, vénérologie et laser"},
+    brand_short:{ar:"عيادة الحكيم عبد العزيز م",fr:"Clinique El Hakim"},
+    brand_tiny:{ar:"عيادة الحكيم",fr:"Clinique El Hakim"},
+    brand_footer_strong:{ar:"عيادة الحكيم عبد العزيز م",fr:"Clinique El Hakim Abdelaziz M."},
+    brand_tagline:{ar:"أخصائي طب وجراحة الجلد والأمراض التناسلية — غرداية",fr:"Dermatologie et vénérologie — Ghardaïa"},
+    brand_footer_small:{ar:"أخصائي الأمراض الجلدية والتناسلية والليزر",fr:"Spécialiste en dermatologie, vénérologie et laser"},
     hero_title:{ar:"استشارة تثق بها،<br><span class=\"accent\">وخدمة أفضل نسعى إليها.</span>",fr:"Une consultation de confiance,<br><span class=\"accent\">un service de qualité.</span>"},
     hero_lead:{ar:"احجز استشارتك في طب وجراحة الجلد مع د. عبد العزيز محمد أو أخصائية الجلد المساعدة في غرداية، واختر الوقت المناسب مباشرة عبر رابط الحجز الرسمي.",fr:"Réservez votre consultation en dermatologie avec le Dr. Abdelaziz Mohamed ou l'assistante spécialiste à Ghardaïa, et choisissez l'horaire via le lien officiel."},
-    book_now_cta:{ar:"احجز موعدك الآن",fr:"Réserver maintenant"},explore_services:{ar:"استكشف الخدمات",fr:"Voir les services"},download_app:{ar:"تنزيل التطبيق",fr:"Télécharger l'app"},
+    book_now_cta:{ar:"إحجز الآن",fr:"Réserver maintenant"},explore_services:{ar:"استكشف الخدمات",fr:"Voir les services"},download_app:{ar:"تنزيل التطبيق",fr:"Télécharger l'app"},
     trust_1:{ar:"حجز مباشر أو بالتطبيق",fr:"Réservation directe ou via l'app"},trust_2:{ar:"اختيار الوقت",fr:"Choix de l'horaire"},trust_3:{ar:"خصوصية تامة",fr:"Confidentialité"},
     services_eyebrow:{ar:"خدماتنا",fr:"Nos services"},services_title:{ar:"عناية متكاملة لبشرتك",fr:"Des soins complets pour votre peau"},services_desc:{ar:"من الاستشارة الطبية الدقيقة إلى الجراحة والتجميل والليزر، كل ما تحتاجه بشرتك في مكان واحد.",fr:"De la consultation médicale à la chirurgie, l'esthétique et le laser : tout au même endroit."},
     how_eyebrow:{ar:"خطوات بسيطة",fr:"Étapes simples"},how_title:{ar:"الحجز في خطوات بسيطة",fr:"Réserver en quelques étapes"},how_desc:{ar:"الاستشارة الجلدية تُحجز بالتطبيق مع اختيار الطبيب، وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"La consultation se réserve dans l'application. Les autres services par WhatsApp ou téléphone."},
@@ -2329,14 +2336,14 @@
     }
     el.textContent = val;
   }
-  function setBtnText(sel, text) {
+  function setBtnText(sel, key) {
     var el = $(sel); if (!el) return;
     // keep svg
     var svg = el.querySelector('svg.icon');
     Array.prototype.slice.call(el.childNodes).forEach(function (n) { if (n.nodeType === 3) n.textContent = ''; });
     var span = el.querySelector('span[data-i18n-text]');
     if (!span) { span = document.createElement('span'); span.setAttribute('data-i18n-text','1'); if (svg) el.insertBefore(span, svg); else el.appendChild(span); }
-    span.textContent = text + ' ';
+    span.textContent = tr(key) + ' ';
   }
   function applyStaticI18n() {
     document.documentElement.lang = isFr() ? "fr" : "ar";
@@ -2348,6 +2355,13 @@
     setText('.announcement__link', 'book_now'); var ann=$('.announcement__link'); if(ann){ var svg=ann.querySelector('svg'); ann.innerHTML = tr('book_now') + ' '; if(svg) ann.appendChild(svg); }
     setText('.main-nav a[data-nav="home"]','nav_home'); setText('.main-nav a[data-nav="services"]','nav_services'); setText('.main-nav a[data-nav="doctor"]','nav_clinic');
     setText('.main-nav a[data-nav="booking"]','nav_booking'); setText('.main-nav a[data-nav="appointments"]','nav_mybooking'); setText('.main-nav a[data-nav="contact"]','nav_contact');
+    setText('.brand__name-full','brand_full'); setText('.brand__name-short','brand_short'); setText('.brand__name-tiny','brand_tiny'); setText('.site-header .brand__text small','brand_tagline');
+    setText('.brand--footer .brand__text strong','brand_footer_strong'); setText('.brand--footer .brand__text small','brand_footer_small');
+    var brandLink = $('.brand');
+    if (brandLink) brandLink.setAttribute('aria-label', tr('brand_full') + (isFr() ? ' — Accueil' : ' — الصفحة الرئيسية'));
+    setText('.bottom-nav__item[data-nav="home"] span','nav_home'); setText('.bottom-nav__item[data-nav="services"] span','nav_services');
+    setText('.bottom-nav__item[data-nav="booking"] > span:not(.bottom-nav__fab)','nav_book_short'); setText('.bottom-nav__item[data-nav="appointments"] span','nav_mybooking');
+    setText('.bottom-nav__item:not([data-nav]) span','nav_call');
     setBtnText('.header-cta','book_now');
     var hero=$('#heroTitle'); if(hero) hero.innerHTML = tr('hero_title');
     setText('.hero-copy__lead','hero_lead');
@@ -2384,9 +2398,9 @@
     var chips = $$('.assistant-chip'); if(chips[0]) chips[0].textContent = tr('assistant_q1'); if(chips[1]) chips[1].textContent = tr('assistant_q2'); if(chips[2]) chips[2].textContent = tr('assistant_q3'); if(chips[3]) chips[3].textContent = tr('assistant_q4');
     setText('.status-pill__text','status_checking');
     setText('.quick-item:nth-child(1) small','quick_hours'); setText('.quick-item:nth-child(1) strong','quick_days');
-    setText('.quick-item:nth-child(2) small','quick_location'); setText('.quick-item:nth-child(2) strong','quick_city'); setText('.quick-item:nth-child(2) span','quick_country');
+    setText('.quick-item:nth-child(2) small','quick_location'); setText('.quick-item:nth-child(2) strong','quick_city'); setText('.quick-item:nth-child(2) div span','quick_country');
     setText('.quick-item:nth-child(3) small','quick_call'); setText('.quick-item:nth-child(3) div span:last-child','quick_or');
-    setText('.quick-item:nth-child(4) small','quick_booking_methods'); setText('.quick-item:nth-child(4) strong','quick_booking_direct'); setText('.quick-item:nth-child(4) span','quick_booking_consult');
+    setText('.quick-item:nth-child(4) small','quick_booking_methods'); setText('.quick-item:nth-child(4) strong','quick_booking_direct'); setText('.quick-item:nth-child(4) div span','quick_booking_consult');
     setText('.slot-banner .eyebrow','quick_consult'); setText('#quickBookingTitle','quick_consult_title'); setText('.slot-banner__copy small','quick_consult_desc');
     setBtnText('.slot-banner__actions a.btn--gold','dr_abdelaziz'); setBtnText('.slot-banner__actions a.btn--ghost-light','assistant_derm');
     var langBtn = $('[data-action="toggle-lang"]'); if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
