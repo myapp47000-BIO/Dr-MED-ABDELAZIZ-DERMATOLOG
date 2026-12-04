@@ -4,7 +4,7 @@
    مع الرجوع إلى النسخة المخزنة عند انقطاع الاتصال.
    ========================================================================== */
 
-var CACHE_NAME = "hakim-clinic-v1.1.18";
+var CACHE_NAME = "hakim-clinic-v1.1.19";
 
 var PRECACHE = [
   "./",
@@ -27,6 +27,7 @@ var PRECACHE = [
   "./assets/icons/maskable-512.png",
   "./assets/img/clinic-logo.jpg",
   "./assets/img/business-card.jpg",
+  "./assets/img/og-share.jpg",
   "./assets/img/services/consultation.jpg",
   "./assets/img/services/consultation-phototherapy-1.jpg",
   "./assets/img/services/consultation-phototherapy-2.jpg",

@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.18",
+    version: "1.1.19",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
