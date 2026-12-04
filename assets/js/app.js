@@ -1,0 +1,2317 @@
+/* ==========================================================================
+   عيادة الحكيم — تطبيق حجز المواعيد
+   يعمل دون إطار عمل، ويحفظ المواعيد محليًا في المتصفح.
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------------
+     0. الأساسيات
+     ------------------------------------------------------------------------ */
+  var H = window.HAKIM;
+  if (!H) return;
+
+  var clinic = H.clinic;
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var STORE_KEY = "hakim.bookings.v1";
+  var THEME_KEY = "hakim.theme";
+  var INSTALL_KEY = "hakim.install.dismissed";
+
+  var pad2 = function (n) { return String(n).padStart(2, "0"); };
+
+  var esc = function (value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  };
+
+  var icon = function (name, extraClass) {
+    return '<svg class="icon' + (extraClass ? " " + extraClass : "") +
+      '" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+  };
+
+  var MONTHS = [
+    "جانفي", "فيفري", "مارس", "أفريل", "ماي", "جوان",
+    "جويلية", "أوت", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+  ];
+  var WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  var WEEKDAYS_SHORT = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+
+  var DAY_START = clinic.hours.opens.split(":").reduce(function (acc, v, i) {
+    return i === 0 ? Number(v) * 60 : acc + Number(v);
+  }, 0);
+  var DAY_END = clinic.hours.closes.split(":").reduce(function (acc, v, i) {
+    return i === 0 ? Number(v) * 60 : acc + Number(v);
+  }, 0);
+  var CLOSED_DAY = Number(clinic.hours.closedDay);
+  var LEAD_MINUTES = 20;
+  var HORIZON_DAYS = 56;
+
+  /* ------------------------------------------------------------------------
+     1. أدوات التاريخ والوقت
+     ------------------------------------------------------------------------ */
+  function parseISO(iso) {
+    if (!iso || typeof iso !== "string") return null;
+    var parts = iso.split("-").map(Number);
+    if (parts.length !== 3) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+  }
+
+  function toISO(date) {
+    return date.getFullYear() + "-" + pad2(date.getMonth() + 1) + "-" + pad2(date.getDate());
+  }
+
+  function startOfDay(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  }
+
+  function addDays(date, days) {
+    var next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    next.setDate(next.getDate() + days);
+    return next;
+  }
+
+  function dateTimeOf(iso, time) {
+    var d = parseISO(iso);
+    if (!d) return null;
+    var hm = String(time || "00:00").split(":").map(Number);
+    d.setHours(hm[0] || 0, hm[1] || 0, 0, 0);
+    return d;
+  }
+
+  function formatLongDate(iso) {
+    var d = parseISO(iso);
+    if (!d) return "";
+    return WEEKDAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear();
+  }
+
+  function formatMediumDate(iso) {
+    var d = parseISO(iso);
+    if (!d) return "";
+    return WEEKDAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()];
+  }
+
+  function formatShortDate(date) {
+    return date.getDate() + " " + MONTHS[date.getMonth()];
+  }
+
+  // صيغ العدد العربية: مفرد، مثنى، جمع (3–10)، تمييز (11 فأكثر)
+  function arabicCount(n, singular, dual, plural, accusative) {
+    if (n === 1) return singular;
+    if (n === 2) return dual;
+    if (n >= 3 && n <= 10) return n + " " + plural;
+    return n + " " + accusative;
+  }
+
+  function relativeDayLabel(iso) {
+    var d = parseISO(iso);
+    if (!d) return "";
+    var today = startOfDay(new Date());
+    var diff = Math.round((startOfDay(d) - today) / 86400000);
+    if (diff === 0) return "اليوم";
+    if (diff === 1) return "غدًا";
+    if (diff === 2) return "بعد غد";
+    return "";
+  }
+
+  function isClosedDay(date) {
+    return date.getDay() === CLOSED_DAY;
+  }
+
+  function nextWorkingDayLabel(from) {
+    var d = addDays(from || new Date(), 1);
+    var guard = 0;
+    while (d.getDay() === CLOSED_DAY && guard < 10) {
+      d = addDays(d, 1);
+      guard += 1;
+    }
+    return WEEKDAYS[d.getDay()];
+  }
+
+  /* ------------------------------------------------------------------------
+     2. تخزين المواعيد
+     ------------------------------------------------------------------------ */
+  var bookings = [];
+
+  function loadBookings() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (b) {
+        return b && b.id && b.date && b.time && b.serviceId;
+      });
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function saveBookings() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(bookings));
+      return true;
+    } catch (err) {
+      toast("error", "تعذّر حفظ الموعد", "ذاكرة المتصفح ممتلئة أو محظورة. جرّب إضافة الموعد إلى تقويمك.");
+      return false;
+    }
+  }
+
+  function findBooking(ref) {
+    for (var i = 0; i < bookings.length; i += 1) {
+      if (bookings[i].id === ref) return bookings[i];
+    }
+    return null;
+  }
+
+  function isBookingActive(b) {
+    return b && b.status !== "cancelled";
+  }
+
+  function futureBookings() {
+    var now = new Date();
+    return bookings.filter(function (b) {
+      return isBookingActive(b) && dateTimeOf(b.date, b.time) >= now;
+    });
+  }
+
+  function sortByDateTimeAsc(a, b) {
+    return dateTimeOf(a.date, a.time) - dateTimeOf(b.date, b.time);
+  }
+
+  function sortByDateTimeDesc(a, b) {
+    return dateTimeOf(b.date, b.time) - dateTimeOf(a.date, a.time);
+  }
+
+  /* ------------------------------------------------------------------------
+     3. الخدمات والأطباء والأسعار الزمنية
+     ------------------------------------------------------------------------ */
+  function getService(id) {
+    return H.services.filter(function (s) { return s.id === id; })[0] || null;
+  }
+
+  function getDoctor(id) {
+    return H.doctors.filter(function (d) { return d.id === id; })[0] || null;
+  }
+
+  function doctorsForService(serviceId) {
+    var list = H.doctors.filter(function (d) {
+      return !d.services || d.services.indexOf(serviceId) !== -1;
+    });
+    return list.length ? list : [H.doctors[0]];
+  }
+
+  function defaultDoctor(serviceId) {
+    return doctorsForService(serviceId)[0];
+  }
+
+  var ladderCache = {};
+
+  function slotLadder(duration) {
+    var key = String(duration);
+    if (ladderCache[key]) return ladderCache[key].slice();
+    var list = [];
+    for (var m = DAY_START; m + duration <= DAY_END; m += 15) {
+      list.push(pad2(Math.floor(m / 60)) + ":" + pad2(m % 60));
+    }
+    ladderCache[key] = list;
+    return list.slice();
+  }
+
+  function hash32(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function slotNoise(dateISO, serviceId, doctorId, time) {
+    return (hash32(dateISO + "|" + serviceId + "|" + doctorId + "|" + time) % 1000) / 1000;
+  }
+
+  /**
+   * يعيد قائمة الأوقات المتاحة ليوم معيّن.
+   * التوفر الأساسي حتميّ (ثابت لنفس اليوم والخدمة) لمحاكاة جدول العيادة،
+   * ثم تُستبعد الأوقات المحجوزة محليًا والأوقات الماضية.
+   */
+  function daySlots(dateISO, service, doctorId, editingId) {
+    var date = parseISO(dateISO);
+    if (!date || !service || isClosedDay(date)) return [];
+
+    var times = slotLadder(service.duration);
+    var items = times.map(function (time) {
+      return {
+        time: time,
+        available: slotNoise(dateISO, service.id, doctorId, time) > 0.34
+      };
+    });
+
+    var taken = bookings.filter(function (b) {
+      return b.id !== editingId &&
+        b.status !== "cancelled" &&
+        b.date === dateISO &&
+        b.time &&
+        (b.doctorId || "dr") === doctorId;
+    }).map(function (b) { return b.time; });
+
+    items.forEach(function (item) {
+      if (taken.indexOf(item.time) !== -1) item.available = false;
+    });
+
+    // عند تعديل حجز قائم، يبقى وقته الحالي متاحًا له حتى لو كان نمط التوفر يمنعه
+    if (editingId) {
+      var own = findBooking(editingId);
+      if (own && own.date === dateISO && own.time) {
+        items.forEach(function (item) {
+          if (item.time === own.time) item.available = true;
+        });
+      }
+    }
+
+    // لا نترك يوم عمل دون أي وقت متاح بسبب نمط التوفر فقط
+    if (taken.length === 0 && !items.some(function (item) { return item.available; }) && items.length) {
+      items[0].available = true;
+    }
+
+    var leadCutoff = Date.now() + LEAD_MINUTES * 60000;
+    items.forEach(function (item) {
+      if (dateTimeOf(dateISO, item.time) < leadCutoff) item.available = false;
+    });
+
+    return items;
+  }
+
+  function openTimesFor(dateISO, service, doctorId) {
+    return daySlots(dateISO, service, doctorId, null).filter(function (s) { return s.available; });
+  }
+
+  function firstOpenDate(serviceId, doctorId) {
+    var service = getService(serviceId);
+    if (!service) return null;
+    var today = startOfDay(new Date());
+    for (var i = 0; i < HORIZON_DAYS; i += 1) {
+      var date = addDays(today, i);
+      if (isClosedDay(date)) continue;
+      var iso = toISO(date);
+      if (openTimesFor(iso, service, doctorId).length) return iso;
+    }
+    return null;
+  }
+
+  function nextAvailable(serviceId) {
+    var service = getService(serviceId) || H.services[0];
+    var doctor = defaultDoctor(service.id);
+    var today = startOfDay(new Date());
+    for (var i = 0; i < HORIZON_DAYS; i += 1) {
+      var date = addDays(today, i);
+      if (isClosedDay(date)) continue;
+      var iso = toISO(date);
+      var open = openTimesFor(iso, service, doctor.id);
+      if (open.length) {
+        return { date: iso, time: open[0].time, service: service, doctor: doctor };
+      }
+    }
+    return null;
+  }
+
+  /* ------------------------------------------------------------------------
+     4. التنبيهات والنوافذ
+     ------------------------------------------------------------------------ */
+  function toast(kind, title, text) {
+    var stack = $("#toastStack");
+    if (!stack) return;
+    var iconName = kind === "success" ? "check-circle" : kind === "error" ? "alert" : "info";
+    var el = document.createElement("div");
+    el.className = "toast toast--" + (kind || "info");
+    el.setAttribute("role", "status");
+    el.innerHTML =
+      '<span class="toast__icon">' + icon(iconName) + "</span>" +
+      '<div class="toast__body"><strong>' + esc(title) + "</strong>" +
+      (text ? "<p>" + esc(text) + "</p>" : "") + "</div>" +
+      '<button class="toast__close" type="button" aria-label="إغلاق التنبيه">' + icon("close") + "</button>";
+    stack.appendChild(el);
+
+    var dismiss = function () {
+      if (!el.parentNode) return;
+      el.classList.add("is-leaving");
+      window.setTimeout(function () {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 260);
+    };
+    el.querySelector(".toast__close").addEventListener("click", dismiss);
+    window.setTimeout(dismiss, kind === "error" ? 8000 : 5200);
+  }
+
+  var confirmResolver = null;
+
+  function askConfirm(options) {
+    var dlg = $("#confirmDialog");
+    if (!dlg) return Promise.resolve(false);
+    if (confirmResolver) {
+      confirmResolver(false);
+      confirmResolver = null;
+    }
+    $("#confirmTitle").textContent = options.title || "هل أنت متأكد؟";
+    $("#confirmBody").textContent = options.body || "";
+    var ok = $("#confirmOk");
+    ok.textContent = options.okLabel || "تأكيد";
+    ok.className = "btn " + (options.danger === false ? "btn--primary" : "btn--danger");
+    $("#confirmIcon").className = "dialog__icon " + (options.danger === false ? "" : "dialog__icon--warn");
+    $("#confirmIcon").innerHTML = icon(options.icon || (options.danger === false ? "info" : "alert"));
+
+    return new Promise(function (resolve) {
+      confirmResolver = resolve;
+      dlg.returnValue = "";
+      dlg.showModal();
+      ok.onclick = function () {
+        dlg.returnValue = "ok";
+        resolve(true);
+        confirmResolver = null;
+        dlg.close();
+      };
+      dlg.addEventListener("close", function onClose() {
+        dlg.removeEventListener("close", onClose);
+        if (confirmResolver === resolve) {
+          resolve(dlg.returnValue === "ok");
+          confirmResolver = null;
+        }
+      });
+    });
+  }
+
+  function closeDialog(el) {
+    var dlg = el && el.closest ? el.closest("dialog") : null;
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  /* ------------------------------------------------------------------------
+     5. المظهر والترويسة والتنقل
+     ------------------------------------------------------------------------ */
+  function currentTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    try { localStorage.setItem(THEME_KEY, theme); } catch (err) { /* ignore */ }
+    var color = theme === "dark" ? "#061F1C" : "#F6F2E9";
+    $$('meta[name="theme-color"]').forEach(function (m) { m.setAttribute("content", color); });
+  }
+
+  function toggleTheme() {
+    var next = currentTheme() === "dark" ? "light" : "dark";
+    applyTheme(next);
+    toast("info", next === "dark" ? "تم تفعيل المظهر الداكن" : "تم تفعيل المظهر الفاتح");
+  }
+
+  function initHeader() {
+    var header = $("#siteHeader");
+    if (!header) return;
+    var onScroll = function () {
+      header.classList.toggle("is-scrolled", window.scrollY > 6);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  function setActiveNav(id) {
+    $$("[data-nav]").forEach(function (link) {
+      link.classList.toggle("is-active", link.dataset.nav === id);
+    });
+  }
+
+  function initNavObserver() {
+    var ids = ["home", "services", "doctor", "booking", "appointments", "contact"];
+    var sections = ids.map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (!("IntersectionObserver" in window) || !sections.length) return;
+
+    var visible = {};
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        visible[entry.target.id] = entry.isIntersecting;
+        if (entry.isIntersecting) setActiveNav(entry.target.id);
+      });
+      if (!Object.keys(visible).some(function (k) { return visible[k]; })) {
+        if (window.scrollY < 300) setActiveNav("home");
+      }
+    }, { rootMargin: "-38% 0px -55% 0px", threshold: 0 });
+
+    sections.forEach(function (section) { observer.observe(section); });
+
+    $$('a[href^="#"]').forEach(function (link) {
+      link.addEventListener("click", function () {
+        var id = (link.getAttribute("href") || "").slice(1);
+        if (id === "home" || id === "services" || id === "doctor" || id === "booking" ||
+            id === "appointments" || id === "contact") {
+          setActiveNav(id);
+        }
+      });
+    });
+  }
+
+  function initReveal() {
+    var items = $$(".reveal");
+    if (!items.length) return;
+    if (!("IntersectionObserver" in window)) {
+      items.forEach(function (el) { el.classList.add("is-visible"); });
+      return;
+    }
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    items.forEach(function (el) { observer.observe(el); });
+  }
+
+  /* ------------------------------------------------------------------------
+     6. حالة العيادة وأقرب موعد
+     ------------------------------------------------------------------------ */
+  function refreshOpenStatus() {
+    var pill = $("#openStatus");
+    if (!pill) return;
+    var now = new Date();
+    var minutes = now.getHours() * 60 + now.getMinutes();
+    var closedToday = now.getDay() === CLOSED_DAY;
+    var isOpen = !closedToday && minutes >= DAY_START && minutes < DAY_END;
+    var text;
+
+    if (isOpen) {
+      text = "مفتوح الآن · يغلق على 14:00";
+    } else if (!closedToday && minutes < DAY_START) {
+      text = "مغلق الآن · يفتح اليوم على 08:30";
+    } else if (closedToday) {
+      text = "مغلق اليوم (الجمعة) · يفتح " + nextWorkingDayLabel(now) + " على 08:30";
+    } else {
+      text = "مغلق الآن · يفتح " + nextWorkingDayLabel(now) + " على 08:30";
+    }
+
+    pill.dataset.state = isOpen ? "open" : "closed";
+    var label = $(".status-pill__text", pill);
+    if (label) label.textContent = text;
+  }
+
+  var nextSlotCache = null;
+
+  function refreshNextSlot() {
+    var result = nextAvailable("consultation");
+    var text = $("#nextSlotText");
+    var sub = $("#nextSlotSub");
+    var heroDay = $("#heroDay");
+    var heroMonth = $("#heroMonth");
+    var heroWeekday = $("#heroWeekday");
+    var heroTime = $("#heroTime");
+
+    nextSlotCache = result;
+
+    if (!result) {
+      if (text) text.textContent = "تواصل مع العيادة للاستفسار عن المواعيد";
+      if (sub) sub.textContent = "اتصل على " + clinic.phoneDisplay;
+      return;
+    }
+
+    var d = parseISO(result.date);
+    if (heroDay) heroDay.textContent = pad2(d.getDate());
+    if (heroMonth) heroMonth.textContent = MONTHS[d.getMonth()];
+    if (heroWeekday) heroWeekday.textContent = WEEKDAYS[d.getDay()];
+    if (heroTime) heroTime.textContent = result.time;
+
+    if (text) text.textContent = formatMediumDate(result.date) + " — " + result.time;
+    if (sub) sub.textContent = result.service.shortName + " مع " + result.doctor.name;
+  }
+
+  function refreshClinicState() {
+    refreshOpenStatus();
+  }
+
+  /* ------------------------------------------------------------------------
+     7. رسم أقسام الصفحة
+     ------------------------------------------------------------------------ */
+  function serviceCard(service) {
+    var online = service.mode === "online";
+    var images = Array.isArray(service.images) ? service.images : [];
+    var media = "";
+    if (images.length) {
+      var cover = images[0];
+      var coverWidth = Number(cover.width) || 820;
+      var coverHeight = Number(cover.height) || 1230;
+      media =
+        '<button class="service-card__media" type="button" data-action="open-gallery" data-service="' +
+          esc(service.id) + '" aria-label="' +
+            (images.length > 1 ? "معرض الصور · " + images.length : "عرض الصورة") +
+            " — " + esc(service.name) + '">' +
+          '<img src="' + esc(cover.src) + '" alt="' + esc(cover.alt) + '" width="' + coverWidth + '" height="' + coverHeight + '" loading="lazy" decoding="async">' +
+          '<span class="service-card__media-shade" aria-hidden="true"></span>' +
+          '<span class="service-card__media-label">' + icon("services") +
+            (images.length > 1 ? " معرض الصور · " + images.length : " عرض الصورة") + "</span>" +
+        "</button>";
+    }
+    var mode = online
+      ? '<span class="service-card__badge">' + icon("check") + " حجز بالتطبيق</span>"
+      : '<span class="service-card__badge service-card__badge--request">' + icon("whatsapp") + " حجز مباشر</span>";
+    var tags = service.tags.map(function (tag) { return "<span>" + esc(tag) + "</span>"; }).join("");
+
+    var bookingActions;
+    if (online) {
+      bookingActions =
+        '<button class="btn btn--sm btn--primary service-card__book" type="button" data-action="start-booking" data-service="' +
+          esc(service.id) + '">' + icon("calendar-check") + " احجز بالتطبيق</button>";
+    } else {
+      var message = "السلام عليكم، أرغب في حجز موعد لخدمة: " + service.name;
+      var wa = "https://wa.me/" + clinic.whatsapp + "?text=" + encodeURIComponent(message);
+      bookingActions =
+        '<a class="btn btn--sm btn--whatsapp service-card__book" href="' + esc(wa) +
+          '" target="_blank" rel="noopener">' + icon("whatsapp") + " احجز عبر واتساب</a>" +
+        '<a class="btn btn--sm btn--outline service-card__book" href="tel:' + esc(clinic.phoneRaw) + '">' +
+          icon("phone") + " احجز بالهاتف</a>";
+    }
+
+    return (
+      '<article class="service-card" data-accent="' + esc(service.accent || "mint") + '">' +
+        media +
+        '<div class="service-card__top">' +
+          '<span class="service-card__icon">' + icon(service.icon) + "</span>" + mode +
+        "</div>" +
+        "<h3>" + esc(service.name) + "</h3>" +
+        "<p>" + esc(service.desc) + "</p>" +
+        '<div class="service-card__tags">' + tags + "</div>" +
+        '<div class="service-card__foot' + (online ? "" : " service-card__foot--contact") + '">' +
+          bookingActions +
+        "</div>" +
+      "</article>"
+    );
+  }
+
+  function renderServices() {
+    var grid = $("#servicesGrid");
+    if (!grid) return;
+    grid.innerHTML = H.services.map(serviceCard).join("");
+  }
+
+  /* ------------------------------------------------------------------------
+     7.1 معرض صور الخدمات
+     ------------------------------------------------------------------------ */
+  var galleryState = { serviceId: "", index: 0 };
+
+  function galleryService() {
+    return getService(galleryState.serviceId);
+  }
+
+  function galleryImages(service) {
+    return service && Array.isArray(service.images) ? service.images : [];
+  }
+
+  function openGallery(serviceId, index) {
+    var service = getService(serviceId);
+    var images = galleryImages(service);
+    if (!images.length) return;
+    var nextIndex = Number(index);
+    if (!isFinite(nextIndex)) nextIndex = 0;
+    galleryState.serviceId = service.id;
+    galleryState.index = Math.max(0, Math.min(images.length - 1, nextIndex));
+    renderGallery();
+    var dialog = $("#galleryDialog");
+    if (dialog && !dialog.open) dialog.showModal();
+  }
+
+  function renderGallery() {
+    var service = galleryService();
+    var images = galleryImages(service);
+    if (!service || !images.length) return;
+
+    var image = images[galleryState.index];
+    var picture = $("#galleryImage");
+    var title = $("#galleryTitle");
+    var caption = $("#galleryCaption");
+    var counter = $("#galleryCounter");
+    var thumbs = $("#galleryThumbs");
+    var prev = $('[data-action="gallery-prev"]');
+    var next = $('[data-action="gallery-next"]');
+    var multiple = images.length > 1;
+
+    if (title) title.textContent = service.name;
+    if (picture) {
+      picture.src = image.src;
+      picture.alt = image.alt || service.name;
+      picture.setAttribute("width", Number(image.width) || 820);
+      picture.setAttribute("height", Number(image.height) || 1230);
+    }
+    if (caption) caption.textContent = image.caption || image.alt || "";
+    if (counter) counter.textContent = multiple ? (galleryState.index + 1) + " من " + images.length : "";
+    if (prev) prev.hidden = !multiple;
+    if (next) next.hidden = !multiple;
+
+    if (thumbs) {
+      thumbs.innerHTML = images.map(function (item, index) {
+        var active = index === galleryState.index;
+        var itemWidth = Number(item.width) || 820;
+        var itemHeight = Number(item.height) || 1230;
+        return (
+          '<button class="gallery-thumb' + (active ? " is-active" : "") +
+            '" type="button" data-action="gallery-select" data-index="' + index +
+            '" aria-label="عرض الصورة ' + (index + 1) + '" aria-pressed="' + active + '">' +
+            '<img src="' + esc(item.src) + '" alt="" width="' + itemWidth + '" height="' + itemHeight + '" loading="lazy" decoding="async">' +
+          "</button>"
+        );
+      }).join("");
+    }
+  }
+
+  function stepGallery(direction) {
+    var images = galleryImages(galleryService());
+    if (images.length < 2) return;
+    galleryState.index = (galleryState.index + direction + images.length) % images.length;
+    renderGallery();
+  }
+
+  function renderBookingLinks() {
+    var wrap = $("#bookingLinks");
+    if (!wrap) return;
+    wrap.innerHTML = H.doctors.filter(function (doctor) {
+      return !!doctor.bookingUrl;
+    }).map(function (doctor) {
+      return (
+        '<article class="booking-link-card">' +
+          '<span class="avatar">' + esc(doctor.initials) + "</span>" +
+          '<div class="booking-link-card__body">' +
+            "<h3>" + esc(doctor.name) + "</h3>" +
+            "<p>" + esc(doctor.role) + "</p>" +
+            "<small>" + esc(doctor.bookingLabel || doctor.availability) + "</small>" +
+          "</div>" +
+          '<a class="btn btn--primary" href="' + esc(doctor.bookingUrl) +
+            '" target="_blank" rel="noopener noreferrer">' + icon("calendar-check") +
+            " فتح رابط الحجز " + icon("arrow-up-left") + "</a>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function renderPromises() {
+    var grid = $("#promisesGrid");
+    if (!grid) return;
+    grid.innerHTML = H.promises.map(function (p) {
+      return (
+        '<article class="promise-card">' +
+          '<span class="promise-card__icon">' + icon(p.icon) + "</span>" +
+          "<div><h3>" + esc(p.title) + "</h3><p>" + esc(p.text) + "</p></div>" +
+        "</article>"
+      );
+    }).join("");
+  }
+
+  function renderFaq() {
+    var list = $("#faqList");
+    if (!list) return;
+    list.innerHTML = H.faqs.map(function (faq, index) {
+      return (
+        '<details class="faq-item"' + (index === 0 ? " open" : "") + ">" +
+          "<summary>" +
+            '<span class="faq-item__icon">' + icon("plus") + "</span>" +
+            '<span class="faq-item__q">' + esc(faq.q) + "</span>" +
+            icon("chevron-down") +
+          "</summary>" +
+          '<div class="faq-item__a">' + esc(faq.a) + "</div>" +
+        "</details>"
+      );
+    }).join("");
+  }
+
+  /* ------------------------------------------------------------------------
+     8. التثبيت وService Worker
+     ------------------------------------------------------------------------ */
+  var deferredPrompt = null;
+  var bannerScheduled = false;
+
+  function isStandalone() {
+    return window.matchMedia("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true;
+  }
+
+  function isIos() {
+    return /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !window.MSStream;
+  }
+
+  function installDismissed() {
+    try { return localStorage.getItem(INSTALL_KEY) === "1"; } catch (err) { return false; }
+  }
+
+  function syncInstallButtons() {
+    var btn = $(".install-btn");
+    var heroBtn = $(".hero-install");
+    var canInstall = !!deferredPrompt || (isIos() && !isStandalone());
+    if (btn) btn.hidden = !canInstall || isStandalone();
+    if (heroBtn) heroBtn.hidden = isStandalone();
+  }
+
+  function showInstallBanner() {
+    var banner = $("#installBanner");
+    if (!banner || installDismissed() || isStandalone()) return;
+    if (!deferredPrompt && !isIos()) return;
+    banner.hidden = false;
+  }
+
+  function scheduleInstallBanner() {
+    if (bannerScheduled || installDismissed() || isStandalone()) return;
+    bannerScheduled = true;
+    window.setTimeout(showInstallBanner, 4200);
+  }
+
+  function handleInstall() {
+    if (isStandalone()) {
+      toast("info", "التطبيق مثبّت بالفعل", "يمكنك فتحه من الشاشة الرئيسية في أي وقت.");
+      return;
+    }
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function (choice) {
+        if (choice && choice.outcome === "accepted") {
+          toast("success", "جارٍ تثبيت التطبيق", "ستجد أيقونة عيادة الحكيم على شاشتك الرئيسية.");
+        }
+        deferredPrompt = null;
+        syncInstallButtons();
+        var banner = $("#installBanner");
+        if (banner) banner.hidden = true;
+      }).catch(function () { /* ignore */ });
+      return;
+    }
+    if (isIos()) {
+      var dlg = $("#iosDialog");
+      if (dlg && !dlg.open) dlg.showModal();
+      return;
+    }
+    toast("info", "تثبيت التطبيق",
+      "افتح قائمة المتصفح ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».");
+  }
+
+  function initPwa() {
+    syncInstallButtons();
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+      event.preventDefault();
+      deferredPrompt = event;
+      syncInstallButtons();
+      scheduleInstallBanner();
+    });
+
+    window.addEventListener("appinstalled", function () {
+      deferredPrompt = null;
+      syncInstallButtons();
+      var banner = $("#installBanner");
+      if (banner) banner.hidden = true;
+      toast("success", "تم تثبيت التطبيق", "يمكنك الآن فتحه مباشرة من شاشتك الرئيسية.");
+    });
+
+    if (isIos()) scheduleInstallBanner();
+
+    if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("sw.js").catch(function () {
+          /* التطبيق يظل يعمل دون تسجيل عامل الخدمة */
+        });
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     9. التهيئة العامة
+     ------------------------------------------------------------------------ */
+  function initYear() {
+    var year = $("#year");
+    if (year) year.textContent = String(new Date().getFullYear());
+  }
+
+  function bindDialogBackdrops() {
+    $$("dialog").forEach(function (dlg) {
+      dlg.addEventListener("click", function (event) {
+        if (event.target === dlg) dlg.close();
+      });
+    });
+
+    var galleryDialog = $("#galleryDialog");
+    if (galleryDialog) {
+      galleryDialog.addEventListener("keydown", function (event) {
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          stepGallery(-1);
+        } else if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          stepGallery(1);
+        }
+      });
+    }
+  }
+
+  function init() {
+    bookings = loadBookings();
+    applyTheme(currentTheme());
+
+    renderServices();
+    renderPromises();
+    renderFaq();
+    initHeader();
+    initNavObserver();
+    initReveal();
+    initYear();
+    bindDialogBackdrops();
+    refreshClinicState();
+
+    window.setInterval(refreshClinicState, 60000);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshClinicState();
+    });
+
+    initPwa();
+    initBooking();
+    renderBookingLinks();
+  }
+
+  /* ------------------------------------------------------------------------
+     10. حالة معالج الحجز
+     ------------------------------------------------------------------------ */
+  var booking;
+  var submitting = false;
+
+  var BOOKING_STEPS = [
+    { title: "اختر الخدمة", sub: "نوع الاستشارة أو الجلسة" },
+    { title: "اختر الطبيب", sub: "رابط الحجز المناسب لك" },
+    { title: "أكمل الحجز", sub: "عبر منصة زكال الرسمية" }
+  ];
+
+  var CONTACT_STEPS = [
+    { title: "اختر الخدمة", sub: "نوع الخدمة المطلوبة" },
+    { title: "تواصل مع العيادة", sub: "واتساب أو هاتف" }
+  ];
+
+  function bookingStepDefs() {
+    var service = bookingService();
+    return service && service.mode === "contact" ? CONTACT_STEPS : BOOKING_STEPS;
+  }
+
+  function newBookingState(serviceId) {
+    return {
+      step: 1,
+      serviceId: serviceId || "",
+      doctorId: "",
+      done: false,
+      saved: null,
+      // حقول قديمة محفوظة للتوافق مع الدوال غير المستخدمة
+      date: "",
+      time: "",
+      patient: { name: "", phone: "", age: "", notes: "" },
+      consent: false,
+      editingId: null,
+      windowOffset: 0,
+      errors: {}
+    };
+  }
+
+  function bookingService() {
+    return getService(booking.serviceId);
+  }
+
+  function bookingDoctor() {
+    return getDoctor(booking.doctorId) || defaultDoctor(booking.serviceId);
+  }
+
+  function windowOffsetFor(iso) {
+    var d = parseISO(iso);
+    if (!d) return 0;
+    var diff = Math.round((startOfDay(d) - startOfDay(new Date())) / 86400000);
+    if (diff < 0) return 0;
+    return Math.max(0, Math.min(42, Math.floor(diff / 14) * 14));
+  }
+
+  function ensureSchedule() {
+    var service = bookingService();
+    if (!service) return;
+    var docs = doctorsForService(service.id);
+    if (!booking.doctorId || !docs.some(function (d) { return d.id === booking.doctorId; })) {
+      booking.doctorId = docs[0].id;
+    }
+    if (!booking.date) {
+      var first = firstOpenDate(service.id, booking.doctorId);
+      booking.date = first || "";
+      booking.windowOffset = first ? windowOffsetFor(first) : 0;
+    } else {
+      booking.windowOffset = windowOffsetFor(booking.date);
+    }
+  }
+
+  function scrollToBooking() {
+    var section = document.getElementById("booking");
+    if (!section) return;
+    var header = document.getElementById("siteHeader");
+    var offset = (header ? header.offsetHeight : 0) + 12;
+    var top = section.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }
+
+  function focusWizard() {
+    window.setTimeout(function () {
+      var title = $("#wizardTitle");
+      if (title) title.focus({ preventScroll: true });
+    }, 60);
+  }
+
+  function renderBookingSteps() {
+    var list = $("#bookingSteps");
+    if (!list) return;
+    var steps = bookingStepDefs();
+    list.innerHTML = steps.map(function (step, index) {
+      var n = index + 1;
+      var done = booking.done || n < booking.step;
+      var active = !booking.done && n === booking.step;
+      return (
+        '<li class="' + (active ? "is-active " : "") + (done ? "is-done" : "") + '">' +
+          '<span class="booking-step__num">' + (done ? icon("check") : n) + "</span>" +
+          '<span class="booking-step__body"><strong>' + step.title + "</strong><small>" + step.sub + "</small></span>" +
+        "</li>"
+      );
+    }).join("");
+  }
+
+  function wizardHead(kicker, title, sub) {
+    return (
+      '<div class="wizard-head">' +
+        '<span class="wizard-kicker">' + esc(kicker) + "</span>" +
+        '<h3 class="wizard-title" id="wizardTitle" tabindex="-1">' + esc(title) + "</h3>" +
+        '<p class="wizard-sub">' + esc(sub) + "</p>" +
+      "</div>"
+    );
+  }
+
+  function selectedServiceBar(service) {
+    if (!service) return "";
+    var online = service.mode === "online";
+    var modeLabel = online ? "حجز بالتطبيق" : "حجز مباشر";
+    return (
+      '<div class="selected-service">' + icon(service.icon) +
+        "<span>" + esc(service.name) + "</span>" +
+        '<span class="badge-mode">' + modeLabel + "</span>" +
+      "</div>"
+    );
+  }
+
+  function serviceChoiceHTML() {
+    return (
+      '<div class="choice-grid" role="radiogroup" aria-label="اختر الخدمة">' +
+        H.services.map(function (service) {
+          var selected = booking.serviceId === service.id;
+          var online = service.mode === "online";
+          var modeLabel = online ? "حجز بالتطبيق" : "حجز مباشر";
+          var modeIcon = online ? "calendar-check" : "whatsapp";
+          return (
+            '<button type="button" class="choice-card' + (selected ? " is-selected" : "") +
+              '" data-action="select-service" data-service="' + esc(service.id) +
+              '" role="radio" aria-checked="' + selected + '">' +
+              '<span class="choice-card__icon">' + icon(service.icon) + "</span>" +
+              '<span class="choice-card__body"><strong>' + esc(service.shortName) +
+                "</strong><small>" + esc(service.desc) + "</small></span>" +
+              '<span class="choice-card__meta">' + icon(modeIcon) + " " + modeLabel + "</span>" +
+              '<span class="choice-card__check">' + icon("check") + "</span>" +
+            "</button>"
+          );
+        }).join("") +
+      "</div>"
+    );
+  }
+
+  function renderStepService() {
+    return (
+      wizardHead("الخطوة الأولى", "ما الخدمة التي تحتاجها؟",
+        "الاستشارة الجلدية والمتابعة تُحجز بالتطبيق مع اختيار الطبيب، وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.") +
+      serviceChoiceHTML()
+    );
+  }
+
+  function renderStepDoctor() {
+    var service = bookingService();
+    if (!service) return renderStepService();
+    return (
+      wizardHead("الخطوة الثانية", "اختر الطبيب الذي ترغب في مقابلته",
+        "سيتم توجيهك إلى رابط الحجز الخاص بالطبيب على منصة زكال الرسمية.") +
+      selectedServiceBar(service) +
+      '<div class="wizard-section">' +
+        '<div class="wizard-section__label">' + icon("user") + "الطبيب</div>" +
+        doctorChoiceHTML(service) +
+      "</div>" +
+      '<div class="notice notice--info">' + icon("info") +
+        "<div>يمكنك الرجوع وتغيير الخدمة أو الطبيب قبل فتح رابط الحجز.</div></div>"
+    );
+  }
+
+  function renderStepRedirect() {
+    var service = bookingService();
+    var doctor = getDoctor(booking.doctorId);
+    if (!service || !doctor) return renderStepDoctor();
+    var url = doctor.bookingUrl || "";
+
+    return (
+      wizardHead("الخطوة الثالثة", "أكمل حجزك على منصة العيادة",
+        "سيُفتح رابط الحجز الخاص بـ " + doctor.name + " في نافذة جديدة. اختر الوقت المناسب وأكمل بياناتك هناك.") +
+      '<div class="review">' +
+        '<div class="review-block">' +
+          '<div class="review-block__head"><span>ملخص الحجز</span></div>' +
+          summaryRow("الخدمة", esc(service.name)) +
+          summaryRow("الطبيب", esc(doctor.name)) +
+          summaryRow("طريقة الحجز", "منصة زكال الرسمية") +
+        "</div>" +
+        '<div class="notice notice--info">' + icon("lock") +
+          "<div>سيتم فتح رابط خارجي تابع للعيادة. هذا التطبيق لا يحفظ بيانات الحجز على جهازك.</div></div>" +
+        '<div class="notice notice--info">' + icon("check-circle") +
+          "<div><strong>حجز بالتطبيق:</strong> اختر الوقت المناسب وأكمل التأكيد على منصة العيادة.</div></div>" +
+        (url
+          ? '<a class="btn btn--gold btn--lg booking-open-link" href="' + esc(url) +
+            '" target="_blank" rel="noopener noreferrer">فتح رابط الحجز ' + icon("arrow-up-left") + "</a>"
+          : '<div class="notice notice--warn">' + icon("alert") +
+            "<div>رابط الحجز غير متوفر حاليًا. يرجى الاتصال بالعيادة.</div></div>") +
+        '<div class="booking-contact-row">' +
+          '<a class="btn btn--outline btn--sm" href="tel:+21329586868">' + icon("phone") + " اتصل بالعيادة</a>" +
+          '<a class="btn btn--whatsapp btn--sm" href="https://wa.me/213799605613" target="_blank" rel="noopener">' +
+            icon("whatsapp") + " واتساب</a>" +
+        "</div>" +
+      "</div>"
+    );
+  }
+
+  function renderStepContact() {
+    var service = bookingService();
+    if (!service) return renderStepService();
+    var message = "السلام عليكم، أرغب في حجز موعد لخدمة: " + service.name;
+    var wa = "https://wa.me/" + clinic.whatsapp + "?text=" + encodeURIComponent(message);
+
+    return (
+      wizardHead("الخطوة الثانية", "احجز موعدك مباشرة عبر واتساب أو الهاتف",
+        "هذه الخدمة تُحجز مباشرة بالتواصل مع العيادة. راسلنا على واتساب أو اتصل بنا وسنساعدك في اختيار الموعد.") +
+      selectedServiceBar(service) +
+      '<div class="notice notice--info">' + icon("info") +
+        "<div>يمكنك إرسال رسالة واتساب جاهزة تتضمن اسم الخدمة، أو الاتصال بالعيادة مباشرة خلال أوقات العمل.</div></div>" +
+      '<div class="booking-contact-actions">' +
+        '<a class="btn btn--whatsapp btn--lg" href="' + esc(wa) + '" target="_blank" rel="noopener">' +
+          icon("whatsapp") + " احجز عبر واتساب</a>" +
+        '<a class="btn btn--primary btn--lg" href="tel:' + esc(clinic.phoneRaw) + '">' +
+          icon("phone") + " اتصل بالعيادة</a>" +
+      "</div>" +
+      '<div class="booking-contact-row">' +
+        '<span class="contact-hours">' + icon("clock") + " " + esc(clinic.hours.label) + " · " + esc(clinic.hours.timeLabel) + "</span>" +
+      "</div>"
+    );
+  }
+
+  function doctorChoiceHTML(service) {
+    var docs = doctorsForService(service.id);
+    return (
+      '<div class="choice-grid choice-grid--doctor" role="radiogroup" aria-label="اختر الطبيب">' +
+        docs.map(function (doctor) {
+          var selected = booking.doctorId === doctor.id;
+          return (
+            '<button type="button" class="choice-card choice-card--doctor' + (selected ? " is-selected" : "") +
+              '" data-action="select-doctor" data-doctor="' + esc(doctor.id) +
+              '" role="radio" aria-checked="' + selected + '">' +
+              '<span class="avatar avatar--sm">' + esc(doctor.initials) + "</span>" +
+              '<span class="choice-card__body"><strong>' + esc(doctor.name) +
+                "</strong><small>" + esc(doctor.role) + " · " + esc(doctor.availability) + " · حجز عبر زكال</small></span>" +
+              '<span class="choice-card__check">' + icon("check") + "</span>" +
+            "</button>"
+          );
+        }).join("") +
+      "</div>"
+    );
+  }
+
+  function dateStripHTML() {
+    var start = addDays(startOfDay(new Date()), booking.windowOffset);
+    var end = addDays(start, 13);
+    var todayIso = toISO(new Date());
+    var cells = "";
+
+    for (var i = 0; i < 14; i += 1) {
+      var date = addDays(start, i);
+      var iso = toISO(date);
+      var closed = isClosedDay(date);
+      var selected = booking.date === iso;
+      var isToday = iso === todayIso;
+      cells += (
+        '<button type="button" class="date-btn' + (selected ? " is-selected" : "") +
+          (closed ? " is-closed" : "") + '" data-action="select-date" data-date="' + iso +
+          '" aria-pressed="' + selected + '" aria-label="' +
+          esc(WEEKDAYS[date.getDay()] + " " + date.getDate() + " " + MONTHS[date.getMonth()]) +
+          '"' + (closed ? " disabled" : "") + ">" +
+          "<small>" + (isToday ? "اليوم" : WEEKDAYS_SHORT[date.getDay()]) + "</small>" +
+          "<strong>" + date.getDate() + "</strong>" +
+          "<span>" + MONTHS[date.getMonth()] + "</span>" +
+        "</button>"
+      );
+    }
+
+    return (
+      '<div class="wizard-section">' +
+        '<div class="wizard-section__label">' + icon("calendar") + "التاريخ" +
+          '<span class="date-nav" style="margin-inline-start:auto">' +
+            '<button type="button" class="date-nav__btn" data-action="date-prev" aria-label="الأسبوعين السابقين"' +
+              (booking.windowOffset <= 0 ? " disabled" : "") + ">" + icon("arrow-right") + "</button>" +
+            '<span class="date-nav__range">' + formatShortDate(start) + " — " + formatShortDate(end) + "</span>" +
+            '<button type="button" class="date-nav__btn" data-action="date-next" aria-label="الأسبوعين التاليين"' +
+              (booking.windowOffset >= 42 ? " disabled" : "") + ">" + icon("arrow-left") + "</button>" +
+          "</span>" +
+        "</div>" +
+        '<div class="date-strip">' + cells + "</div>" +
+      "</div>"
+    );
+  }
+
+  function slotsHTML(service) {
+    if (!booking.date) {
+      return (
+        '<div class="slot-empty">' + icon("info") +
+          "<span>اختر يومًا من الشريط أعلاه لعرض الأوقات المتاحة.</span></div>"
+      );
+    }
+
+    var date = parseISO(booking.date);
+    if (!date || isClosedDay(date)) {
+      return '<div class="slot-empty">' + icon("info") +
+        "<span>العيادة مغلقة يوم الجمعة. يرجى اختيار يوم آخر من السبت إلى الخميس.</span></div>";
+    }
+
+    var items = daySlots(booking.date, service, booking.doctorId, booking.editingId);
+    if (!items.length) {
+      return '<div class="slot-empty">' + icon("info") +
+        "<span>لا توجد أوقات متاحة لهذه الخدمة في هذا اليوم. جرّب يومًا آخر أو اتصل بالعيادة.</span></div>";
+    }
+
+    if (!items.some(function (item) { return item.available; })) {
+      return '<div class="slot-empty">' + icon("alert") +
+        "<span>كل الأوقات في هذا اليوم محجوزة. اختر يومًا آخر، أو اتصل بالعيادة على " +
+        esc(clinic.phoneDisplay) + " للاستفسار عن قائمة الانتظار.</span></div>";
+    }
+
+    var groups = [
+      { label: "صباحًا", items: items.filter(function (item) { return Number(item.time.slice(0, 2)) < 12; }) },
+      { label: "بعد الزوال", items: items.filter(function (item) { return Number(item.time.slice(0, 2)) >= 12; }) }
+    ];
+
+    return groups.filter(function (group) { return group.items.length; }).map(function (group) {
+      return (
+        '<div class="slot-group">' +
+          '<div class="slot-group__head">' + group.label + "</div>" +
+          '<div class="slot-grid">' +
+            group.items.map(function (item) {
+              var selected = booking.time === item.time;
+              return (
+                '<button type="button" class="slot-btn' + (selected ? " is-selected" : "") +
+                  '" data-action="select-slot" data-time="' + item.time +
+                  '" aria-pressed="' + selected + '"' + (item.available ? "" : " disabled") + ">" +
+                  item.time + "</button>"
+              );
+            }).join("") +
+          "</div>" +
+        "</div>"
+      );
+    }).join("");
+  }
+
+  function renderStepSchedule() {
+    var service = bookingService();
+    if (!service) return renderStepService();
+    var rel = relativeDayLabel(booking.date);
+    var dateLabel = booking.date
+      ? formatMediumDate(booking.date) + (rel ? " (" + rel + ")" : "")
+      : "لم يتم اختيار يوم";
+
+    return (
+      wizardHead("الخطوة الثانية", "اختر يوم وساعة الموعد",
+        "الأوقات المعروضة متاحة مبدئيًا لهذه الخدمة. تُحجز الأوقات المحلية على جهازك فور التأكيد.") +
+      selectedServiceBar(service) +
+      '<div class="wizard-section">' +
+        '<div class="wizard-section__label">' + icon("stethoscope") + "الطبيب</div>" +
+        doctorChoiceHTML(service) +
+      "</div>" +
+      dateStripHTML() +
+      '<div class="wizard-section">' +
+        '<div class="wizard-section__label">' + icon("clock") + "الساعة" +
+          '<small style="margin-inline-start:auto">' + esc(dateLabel) + "</small>" +
+        "</div>" +
+        slotsHTML(service) +
+        '<p class="field__hint" style="margin-top:8px">كل الأوقات بتوقيت الجزائر (UTC+1).</p>' +
+      "</div>" +
+      (service.mode === "request"
+        ? '<div class="notice notice--warn" style="margin-top:16px">' + icon("alert") +
+          "<div><strong>طلب مبدئي:</strong> مواعيد " + esc(service.shortName) +
+          " تُؤكَّد هاتفيًا فقط. بعد إرسال الطلب، سيتصل بك فريق العيادة، ويُرجى إرسال نسخة من البطاقة الطبية عبر واتساب.</div></div>"
+        : "")
+    );
+  }
+
+  function patientFieldError(key) {
+    return booking.errors[key]
+      ? '<span class="field__error" id="err' + key.charAt(0).toUpperCase() + key.slice(1) + '">' +
+        icon("alert") + esc(booking.errors[key]) + "</span>"
+      : '<span class="field__error" id="err' + key.charAt(0).toUpperCase() + key.slice(1) + '" hidden></span>';
+  }
+
+  function renderStepPatient() {
+    var p = booking.patient;
+    var invalid = booking.errors;
+    return (
+      wizardHead("الخطوة الثالثة", "أخبرنا بمن سيحضر الموعد",
+        "نحتاج فقط إلى الحد الأدنى من المعلومات لتأكيد الحجز والتواصل معك. لا تُرسل بياناتك تلقائيًا إلى أي خادم.") +
+      '<form class="patient-form" id="patientForm" novalidate>' +
+        '<div class="field field--full">' +
+          '<label for="fieldName">الاسم الكامل <span class="req">*</span></label>' +
+          '<input class="field__control" id="fieldName" name="name" data-field="name" type="text" autocomplete="name" ' +
+            'placeholder="مثال: محمد بن علي" value="' + esc(p.name) + '" aria-invalid="' + (invalid.name ? "true" : "false") + '">' +
+          patientFieldError("name") +
+        "</div>" +
+        '<div class="field">' +
+          '<label for="fieldPhone">رقم الهاتف <span class="req">*</span></label>' +
+          '<input class="field__control" id="fieldPhone" name="phone" data-field="phone" type="tel" inputmode="tel" ' +
+            'autocomplete="tel" placeholder="05xx xx xx xx" dir="ltr" value="' + esc(p.phone) + '" aria-invalid="' + (invalid.phone ? "true" : "false") + '">' +
+          patientFieldError("phone") +
+        "</div>" +
+        '<div class="field">' +
+          '<label for="fieldAge">العمر <small>(اختياري)</small></label>' +
+          '<input class="field__control" id="fieldAge" name="age" data-field="age" type="number" inputmode="numeric" ' +
+            'min="1" max="120" placeholder="مثال: 32" value="' + esc(p.age) + '" aria-invalid="' + (invalid.age ? "true" : "false") + '">' +
+          patientFieldError("age") +
+        "</div>" +
+        '<div class="field field--full">' +
+          '<label for="fieldNotes">ملاحظات أو سبب الزيارة <small>(اختياري)</small></label>' +
+          '<textarea class="field__control" id="fieldNotes" name="notes" data-field="notes" rows="3" ' +
+            'placeholder="حساسية معروفة، أدوية حالية، أو أي معلومة تود أن يعرفها الطبيب.">' + esc(p.notes) + "</textarea>" +
+        "</div>" +
+        '<div class="field field--full">' +
+          '<label class="checkbox' + (invalid.consent ? " is-invalid" : "") + '" for="fieldConsent">' +
+            '<input type="checkbox" id="fieldConsent" name="consent" data-field="consent"' + (booking.consent ? " checked" : "") + ">" +
+            "<span>أوافق على حفظ بيانات هذا الموعد على جهازي، وعلى تواصل العيادة معي لتأكيد الموعد. " +
+              "يمكنني حذف الموعد من قسم «مواعيدي» في أي وقت.</span>" +
+          "</label>" +
+          patientFieldError("consent") +
+        "</div>" +
+      "</form>"
+    );
+  }
+
+  function summaryRow(label, value) {
+    return '<div class="summary-row"><span class="label">' + esc(label) +
+      '</span><span class="value">' + value + "</span></div>";
+  }
+
+  function renderStepReview() {
+    var service = bookingService();
+    var doctor = bookingDoctor();
+    var date = parseISO(booking.date);
+    var p = booking.patient;
+    var editLabel = booking.editingId ? "سيتم تحديث الحجز الحالي بنفس رقم الحجز." :
+      "سيُحفظ الموعد على جهازك، ويمكنك إدارته من قسم «مواعيدي».";
+
+    return (
+      wizardHead("الخطوة الرابعة", "راجع موعدك قبل التأكيد",
+        "تأكد من صحة المعلومات. يمكنك الرجوع لتعديل أي خطوة قبل الحفظ.") +
+      '<div class="review">' +
+        '<div class="review-block">' +
+          '<div class="review-block__head"><span>الموعد</span>' +
+            '<button type="button" data-action="edit-step" data-step="2">تعديل</button></div>' +
+          '<div class="review-appt">' +
+            '<span class="review-appt__date"><strong>' + (date ? date.getDate() : "—") +
+              "</strong><small>" + (date ? MONTHS[date.getMonth()] : "") + "</small></span>" +
+            '<span class="review-appt__meta"><strong>' + esc(service ? service.name : "") +
+              "</strong><span>" + esc(doctor ? doctor.name : "") + "</span></span>" +
+            '<span class="review-appt__time">' + esc(booking.time) + "</span>" +
+          "</div>" +
+        "</div>" +
+        '<div class="review-block">' +
+          '<div class="review-block__head"><span>بيانات المريض</span>' +
+            '<button type="button" data-action="edit-step" data-step="3">تعديل</button></div>' +
+          summaryRow("الاسم", esc(p.name)) +
+          summaryRow("الهاتف", '<span dir="ltr">' + esc(p.phone) + "</span>") +
+          (p.age ? summaryRow("العمر", esc(p.age) + " سنة") : "") +
+          (p.notes ? summaryRow("ملاحظات", esc(p.notes).replace(/\n/g, "<br>")) : "") +
+        "</div>" +
+        '<div class="notice notice--info">' + icon("lock") + "<div>" + esc(editLabel) + "</div></div>" +
+        (service && service.mode === "request"
+          ? '<div class="notice notice--warn">' + icon("alert") +
+            "<div><strong>تذكير:</strong> هذا الحجز طلب مبدئي. تُؤكَّد مواعيد الليزر والجراحة والتجميل هاتفيًا فقط، " +
+            "ويُرجى إرسال نسخة من البطاقة الطبية عبر واتساب العيادة.</div></div>"
+          : '<div class="notice notice--info">' + icon("check-circle") +
+            "<div><strong>تأكيد فوري:</strong> سيُسجَّل الموعد مباشرة بعد الضغط على «تأكيد الحجز».</div></div>") +
+      "</div>"
+    );
+  }
+
+  function successHTML() {
+    var record = booking.saved;
+    if (!record) return "";
+    var service = getService(record.serviceId);
+    var doctor = getDoctor(record.doctorId);
+    var date = parseISO(record.date);
+    var pending = record.status === "pending";
+    var editing = !!booking.editingId;
+    var title = pending ? "تم إرسال طلب الحجز" : editing ? "تم تحديث موعدك" : "تم تأكيد موعدك";
+    var lead = pending
+      ? "طلبك محفوظ الآن على جهازك. سيتصل بك فريق العيادة لتأكيد الموعد النهائي، ويُرجى إرسال نسخة من البطاقة الطبية عبر واتساب."
+      : "موعدك محفوظ على جهازك. أضفه إلى تقويمك لتذكيرك، ويمكنك إدارته في أي وقت من قسم «مواعيدي».";
+
+    return (
+      '<div class="success">' +
+        '<span class="success__seal' + (pending ? " success__seal--pending" : "") + '">' +
+          icon(pending ? "clock" : "check") + "</span>" +
+        "<h3>" + esc(title) + "</h3>" +
+        '<p class="success__lead">' + esc(lead) + "</p>" +
+        '<span class="ref-pill">' + icon("lock") + "<span>" + esc(record.id) + "</span></span>" +
+        '<div class="success-details">' +
+          "<div><small>التاريخ</small><strong>" + esc(formatMediumDate(record.date)) + "</strong></div>" +
+          "<div><small>الساعة</small><strong dir=\"ltr\">" + esc(record.time) + "</strong></div>" +
+          "<div><small>الخدمة</small><strong>" + esc(service ? service.shortName : "") + "</strong></div>" +
+          "<div><small>الطبيب</small><strong>" + esc(doctor ? doctor.name : "") + "</strong></div>" +
+        "</div>" +
+        '<div class="success-actions">' +
+          '<button class="btn btn--' + (pending ? "whatsapp" : "primary") + ' btn--sm" type="button" ' +
+            'data-action="add-calendar" data-ref="' + esc(record.id) + '">' + icon("calendar") + " أضف للتقويم</button>" +
+          '<a class="btn btn--' + (pending ? "gold" : "outline") + ' btn--sm" href="' +
+            esc(whatsappLink(record)) + '" target="_blank" rel="noopener">' + icon("whatsapp") +
+            (pending ? " أرسل البطاقة الطبية" : " تأكيد عبر واتساب") + "</a>" +
+          '<button class="btn btn--ghost btn--sm" type="button" data-action="view-appointments">' +
+            icon("calendar-check") + " مواعيدي</button>" +
+        "</div>" +
+        '<button class="service-card__cta" type="button" data-action="book-another" style="margin-top:14px">' +
+          icon("plus") + " حجز موعد آخر</button>" +
+        (pending
+          ? '<div class="notice notice--warn" style="margin-top:16px;text-align:start">' + icon("phone") +
+            "<div>لتأكيد الموعد، اتصل بالعيادة على <strong>" + esc(clinic.phoneDisplay) +
+            "</strong> أو راسلها على واتساب مع رقم الحجز.</div></div>"
+          : "") +
+      "</div>"
+    );
+  }
+
+  function bookingActionsHTML() {
+    var defs = bookingStepDefs();
+    var total = defs.length;
+    var service = bookingService();
+    var isContact = !!(service && service.mode === "contact");
+    var hint = '<span class="booking-actions__hint">الخطوة ' + Math.min(booking.step, total) + " من " + total + "</span>";
+    var back = booking.step > 1
+      ? '<button class="btn btn--ghost" type="button" data-action="wizard-back">' + icon("arrow-right") + " رجوع</button>"
+      : "";
+    var next = "";
+
+    if (booking.step === 1) {
+      next = '<button class="btn btn--primary" type="button" data-action="wizard-next"' +
+        (booking.serviceId ? "" : " disabled") + ">" +
+        (isContact ? "متابعة إلى التواصل " : "متابعة إلى الطبيب ") + icon("arrow-left") + "</button>";
+    } else if (booking.step === 2 && !isContact) {
+      next = '<button class="btn btn--primary" type="button" data-action="wizard-next"' +
+        (booking.doctorId ? "" : " disabled") + ">متابعة إلى رابط الحجز " + icon("arrow-left") + "</button>";
+    }
+
+    return back + hint + '<div class="booking-actions__right">' + next + "</div>";
+  }
+
+  function renderBooking() {
+    var body = $("#bookingBody");
+    var actions = $("#bookingActions");
+    var progress = $("#bookingProgress");
+    if (!body || !actions) return;
+
+    var service = bookingService();
+    var isContact = !!(service && service.mode === "contact");
+    var total = bookingStepDefs().length;
+
+    if (progress) progress.style.width = Math.min(100, (booking.step / total) * 100) + "%";
+    renderBookingSteps();
+
+    if (booking.step === 1) body.innerHTML = renderStepService();
+    else if (booking.step === 2) {
+      body.innerHTML = isContact ? renderStepContact() : renderStepDoctor();
+    } else body.innerHTML = renderStepRedirect();
+
+    actions.innerHTML = bookingActionsHTML();
+  }
+
+  function startBooking(serviceId) {
+    var service = serviceId ? getService(serviceId) : null;
+    booking = newBookingState(service ? service.id : "");
+    if (service) booking.step = 2;
+    renderBooking();
+    scrollToBooking();
+    focusWizard();
+  }
+
+  function resetBooking(serviceId) {
+    booking = newBookingState(serviceId || "");
+    renderBooking();
+  }
+
+  /* ------------------------------------------------------------------------
+     11. التحقق من بيانات المريض
+     ------------------------------------------------------------------------ */
+  function syncPatientFromForm() {
+    var name = $("#fieldName");
+    var phone = $("#fieldPhone");
+    var age = $("#fieldAge");
+    var notes = $("#fieldNotes");
+    var consent = $("#fieldConsent");
+    if (name) booking.patient.name = name.value;
+    if (phone) booking.patient.phone = phone.value;
+    if (age) booking.patient.age = age.value;
+    if (notes) booking.patient.notes = notes.value;
+    if (consent) booking.consent = consent.checked;
+  }
+
+  function validatePatient() {
+    syncPatientFromForm();
+    var errors = {};
+    var name = booking.patient.name.trim();
+    var phoneDigits = booking.patient.phone.replace(/[^\d]/g, "");
+    var age = booking.patient.age === "" ? null : Number(booking.patient.age);
+
+    if (name.length < 3) errors.name = "يرجى إدخال الاسم الكامل (3 أحرف على الأقل).";
+    if (phoneDigits.length < 9 || phoneDigits.length > 13) {
+      errors.phone = "يرجى إدخال رقم هاتف صحيح (9 إلى 13 رقمًا).";
+    }
+    if (age !== null && (!Number.isFinite(age) || age < 1 || age > 120)) {
+      errors.age = "يرجى إدخال عمر صحيح بين 1 و120.";
+    }
+    if (!booking.consent) errors.consent = "يجب الموافقة قبل المتابعة.";
+
+    booking.errors = errors;
+    paintPatientErrors();
+    return Object.keys(errors).length === 0;
+  }
+
+  function paintPatientErrors() {
+    var map = {
+      name: "fieldName",
+      phone: "fieldPhone",
+      age: "fieldAge",
+      consent: "fieldConsent"
+    };
+    Object.keys(map).forEach(function (key) {
+      var control = document.getElementById(map[key]);
+      var error = document.getElementById("err" + key.charAt(0).toUpperCase() + key.slice(1));
+      var message = booking.errors[key];
+      if (control) {
+        control.setAttribute("aria-invalid", message ? "true" : "false");
+        if (key === "consent" && control.closest(".checkbox")) {
+          control.closest(".checkbox").classList.toggle("is-invalid", !!message);
+        }
+      }
+      if (error) {
+        error.hidden = !message;
+        error.innerHTML = message ? icon("alert") + esc(message) : "";
+      }
+    });
+  }
+
+  function focusFirstInvalid() {
+    var order = ["name", "phone", "age", "consent"];
+    for (var i = 0; i < order.length; i += 1) {
+      if (booking.errors[order[i]]) {
+        var id = { name: "fieldName", phone: "fieldPhone", age: "fieldAge", consent: "fieldConsent" }[order[i]];
+        var field = document.getElementById(id);
+        if (field) {
+          field.focus({ preventScroll: true });
+          field.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        return;
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     12. حفظ الحجز
+     ------------------------------------------------------------------------ */
+  function makeRef() {
+    var ref;
+    var guard = 0;
+    do {
+      ref = "HK-" + Math.floor(1000 + Math.random() * 9000) + "-" + Math.floor(100 + Math.random() * 900);
+      guard += 1;
+    } while (findBooking(ref) && guard < 20);
+    return ref;
+  }
+
+  function persistBooking() {
+    if (submitting) return;
+    if (!validatePatient()) {
+      focusFirstInvalid();
+      toast("error", "بيانات غير مكتملة", "يرجى تصحيح الحقول المظللة ثم المحاولة مجددًا.");
+      return;
+    }
+    var service = bookingService();
+    var doctor = bookingDoctor();
+    if (!service || !booking.date || !booking.time || !doctor) {
+      toast("error", "الموعد غير مكتمل", "يرجى اختيار الطبيب واليوم والساعة.");
+      booking.step = 2;
+      renderBooking();
+      return;
+    }
+
+    submitting = true;
+    var existing = booking.editingId ? findBooking(booking.editingId) : null;
+    var wasEditing = !!existing;
+    var status = service.mode === "online" ? "confirmed" : "pending";
+    var nowIso = new Date().toISOString();
+    var record = existing ? existing : {
+      id: makeRef(),
+      createdAt: nowIso,
+      source: "pwa"
+    };
+
+    record.serviceId = service.id;
+    record.doctorId = doctor.id;
+    record.date = booking.date;
+    record.time = booking.time;
+    record.mode = service.mode;
+    record.status = status;
+    record.updatedAt = nowIso;
+    record.patient = {
+      name: booking.patient.name.trim(),
+      phone: booking.patient.phone.trim(),
+      age: booking.patient.age === "" ? "" : Number(booking.patient.age),
+      notes: booking.patient.notes.trim()
+    };
+
+    if (!existing) bookings.push(record);
+    if (!saveBookings()) {
+      submitting = false;
+      return;
+    }
+
+    booking.saved = record;
+    booking.done = true;
+    booking.editingId = existing ? existing.id : null;
+    submitting = false;
+
+    renderBooking();
+    renderAppointments();
+    refreshNextSlot();
+
+    if (record.status === "confirmed") fireConfetti();
+    toast(
+      record.status === "confirmed" ? "success" : "info",
+      record.status === "confirmed" ? (wasEditing ? "تم تحديث الموعد" : "تم تأكيد الموعد") : "تم إرسال طلب الحجز",
+      record.status === "confirmed"
+        ? "رقم الحجز " + record.id + " — أضفه إلى تقويمك."
+        : "سيتم التواصل معك هاتفيًا للتأكيد. رقم الحجز " + record.id + "."
+    );
+
+    postBooking(record);
+
+    window.setTimeout(function () {
+      var panel = $(".booking-panel");
+      if (panel) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 120);
+  }
+
+  function postBooking(record) {
+    var url = clinic.bookingEndpoint;
+    if (!url || typeof fetch !== "function") return;
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(record)
+    }).catch(function () {
+      /* الحفظ المحلي هو المصدر الأساسي؛ فشل المزامنة لا يمنع الحجز */
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     13. قائمة المواعيد
+     ------------------------------------------------------------------------ */
+  var appointmentsFilter = "upcoming";
+
+  function setAppointmentsFilter(filter) {
+    appointmentsFilter = filter || "upcoming";
+    $$(".segmented__btn").forEach(function (btn) {
+      var active = btn.dataset.filter === appointmentsFilter;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    renderAppointments();
+  }
+
+  function appointmentStatus(record) {
+    var now = new Date();
+    var past = dateTimeOf(record.date, record.time) < now;
+    if (record.status === "cancelled") return { label: "ملغى", cls: "status-pill--cancelled", past: false };
+    if (past) return { label: "منتهي", cls: "status-pill--past", past: true };
+    if (record.status === "pending") return { label: "بانتظار التأكيد", cls: "status-pill--pending", past: false };
+    return { label: "مؤكد", cls: "status-pill--success", past: false };
+  }
+
+  function filteredAppointments() {
+    var now = new Date();
+    var list = bookings.slice();
+    if (appointmentsFilter === "cancelled") {
+      return list.filter(function (b) { return b.status === "cancelled"; }).sort(function (a, b) {
+        return new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0);
+      });
+    }
+    if (appointmentsFilter === "past") {
+      return list.filter(function (b) {
+        return b.status !== "cancelled" && dateTimeOf(b.date, b.time) < now;
+      }).sort(sortByDateTimeDesc);
+    }
+    return list.filter(function (b) {
+      return b.status !== "cancelled" && dateTimeOf(b.date, b.time) >= now;
+    }).sort(sortByDateTimeAsc);
+  }
+
+  function appointmentCard(record) {
+    var service = getService(record.serviceId) || { shortName: "موعد", name: "موعد", duration: 0 };
+    var doctor = getDoctor(record.doctorId);
+    var date = parseISO(record.date);
+    var status = appointmentStatus(record);
+    var cancelled = record.status === "cancelled";
+    var actions = '<button class="appt-action" type="button" data-action="view-details" data-ref="' +
+      esc(record.id) + '">' + icon("notes") + " التفاصيل</button>";
+
+    if (!cancelled && !status.past) {
+      actions +=
+        '<button class="appt-action" type="button" data-action="add-calendar" data-ref="' + esc(record.id) + '">' +
+          icon("calendar") + " التقويم</button>" +
+        '<button class="appt-action appt-action--primary" type="button" data-action="reschedule" data-ref="' +
+          esc(record.id) + '">' + icon("edit") + " إعادة جدولة</button>" +
+        '<button class="appt-action appt-action--danger" type="button" data-action="cancel-booking" data-ref="' +
+          esc(record.id) + '">' + icon("close") + " إلغاء</button>";
+    } else if (cancelled) {
+      actions +=
+        '<button class="appt-action" type="button" data-action="rebook" data-ref="' + esc(record.id) + '">' +
+          icon("refresh") + " حجز جديد</button>" +
+        '<button class="appt-action appt-action--danger" type="button" data-action="delete-booking" data-ref="' +
+          esc(record.id) + '">' + icon("trash") + " حذف</button>";
+    } else {
+      actions +=
+        '<button class="appt-action" type="button" data-action="rebook" data-ref="' + esc(record.id) + '">' +
+          icon("refresh") + " حجز موعد جديد</button>";
+    }
+
+    return (
+      '<article class="appt-card' + (cancelled ? " appt-card--cancelled" : "") + '">' +
+        '<div class="appt-date"><strong>' + (date ? date.getDate() : "—") + "</strong><small>" +
+          (date ? MONTHS[date.getMonth()] : "") + "</small></div>" +
+        '<div class="appt-main">' +
+          '<div class="appt-top">' +
+            "<div><h3>" + esc(service.shortName) + "</h3>" +
+              '<span class="appt-ref">' + esc(record.id) + "</span></div>" +
+            '<span class="status-pill ' + status.cls + '">' + status.label + "</span>" +
+          "</div>" +
+          '<div class="appt-meta">' +
+            "<span>" + icon("clock") + '<span dir="ltr">' + esc(record.time) + "</span></span>" +
+            (doctor ? "<span>" + icon("user") + esc(doctor.name) + "</span>" : "") +
+            "<span>" + icon("calendar") + esc(formatMediumDate(record.date)) + "</span>" +
+          "</div>" +
+        "</div>" +
+        '<div class="appt-actions">' + actions + "</div>" +
+      "</article>"
+    );
+  }
+
+  function emptyAppointmentsHTML() {
+    var messages = {
+      upcoming: {
+        title: "لا توجد مواعيد قادمة",
+        text: "احجز موعدك الأول في أقل من دقيقة، وسيظهر هنا مباشرة مع رقم الحجز.",
+        icon: "calendar-check"
+      },
+      past: {
+        title: "لا توجد مواعيد سابقة",
+        text: "ستظهر هنا المواعيد التي حضرتها أو التي انتهى وقتها.",
+        icon: "clock"
+      },
+      cancelled: {
+        title: "لا توجد مواعيد ملغاة",
+        text: "كل مواعيدك نشطة. إذا ألغيت موعدًا فستجده في هذه القائمة.",
+        icon: "close"
+      }
+    };
+    var info = messages[appointmentsFilter] || messages.upcoming;
+    return (
+      '<div class="appt-empty">' +
+        '<span class="appt-empty__icon">' + icon(info.icon) + "</span>" +
+        "<h3>" + info.title + "</h3>" +
+        "<p>" + info.text + "</p>" +
+        '<button class="btn btn--primary btn--sm" type="button" data-action="start-booking">' +
+          icon("calendar") + " احجز موعدًا</button>" +
+      "</div>"
+    );
+  }
+
+  function renderAppointments() {
+    var list = $("#appointmentsList");
+    if (!list) return;
+    var items = filteredAppointments();
+
+    if (!items.length) {
+      list.innerHTML = emptyAppointmentsHTML();
+    } else {
+      list.innerHTML = items.map(appointmentCard).join("");
+    }
+
+    var count = $("#appointmentsCount");
+    if (count) {
+      count.textContent = items.length
+        ? arabicCount(items.length, "موعد واحد", "موعدان", "مواعيد", "موعدًا")
+        : "لا توجد مواعيد";
+    }
+
+    var upcoming = futureBookings();
+    var badge = $("#apptBadge");
+    if (badge) {
+      badge.textContent = String(upcoming.length);
+      badge.hidden = upcoming.length === 0;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     14. واتساب والتقويم
+     ------------------------------------------------------------------------ */
+  function whatsappLink(record) {
+    var service = getService(record.serviceId);
+    var doctor = getDoctor(record.doctorId);
+    var patient = record.patient || {};
+    var pending = record.status === "pending";
+    var lines = [
+      "مرحبًا عيادة الحكيم،",
+      "أنا " + (patient.name || "مريض") + " وأرغب في " + (pending ? "تأكيد طلب الحجز" : "تأكيد موعدي") + ".",
+      "رقم الحجز: " + record.id,
+      "الخدمة: " + (service ? service.name : record.serviceId),
+      "التاريخ: " + formatMediumDate(record.date) + " — " + record.time,
+      doctor ? "الطبيب: " + doctor.name : "",
+      patient.phone ? "الهاتف: " + patient.phone : "",
+      "",
+      pending
+        ? "سأرسل نسخة من البطاقة الطبية في هذه المحادثة. أرجو تأكيد الموعد هاتفيًا."
+        : "أرجو تأكيد استلام الحجز. شكرًا لكم."
+    ].filter(Boolean);
+    return "https://wa.me/" + clinic.whatsapp + "?text=" + encodeURIComponent(lines.join("\n"));
+  }
+
+  function icsEscape(value) {
+    return String(value || "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\n/g, "\\n")
+      .replace(/,/g, "\\,")
+      .replace(/;/g, "\\;");
+  }
+
+  function icsDate(date) {
+    return date.getUTCFullYear() + pad2(date.getUTCMonth() + 1) + pad2(date.getUTCDate()) +
+      "T" + pad2(date.getUTCHours()) + pad2(date.getUTCMinutes()) + pad2(date.getUTCSeconds()) + "Z";
+  }
+
+  function buildICS(record) {
+    var service = getService(record.serviceId);
+    var doctor = getDoctor(record.doctorId);
+    var patient = record.patient || {};
+    var duration = service ? service.duration : 30;
+    var parts = String(record.date).split("-").map(Number);
+    var hm = String(record.time || "08:30").split(":").map(Number);
+    // الجزائر تعمل بالتوقيت UTC+1 طوال السنة
+    var start = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], hm[0] - 1, hm[1], 0));
+    var end = new Date(start.getTime() + duration * 60000);
+    var summary = "موعد " + (service ? service.shortName : "") + " — عيادة الحكيم";
+    var description = [
+      "رقم الحجز: " + record.id,
+      "الطبيب: " + (doctor ? doctor.name : ""),
+      "الهاتف: " + (patient.phone || ""),
+      record.status === "pending" ? "الموعد بانتظار تأكيد هاتفي من العيادة." : "الموعد مؤكد.",
+      "عيادة طب وجراحة الجلد الحكيم عبد العزيز محمد — غرداية، الجزائر",
+      "الهاتف: " + clinic.phoneDisplay + " / " + clinic.mobileDisplay
+    ].join("\n");
+
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Hakim Clinic//Appointments//AR",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:" + icsEscape(record.id) + "@hakim-clinic",
+      "DTSTAMP:" + icsDate(new Date()),
+      "DTSTART:" + icsDate(start),
+      "DTEND:" + icsDate(end),
+      "SUMMARY:" + icsEscape(summary),
+      "DESCRIPTION:" + icsEscape(description),
+      "LOCATION:" + icsEscape("عيادة الحكيم، غرداية، الجزائر"),
+      "STATUS:" + (record.status === "pending" ? "TENTATIVE" : "CONFIRMED"),
+      "BEGIN:VALARM",
+      "TRIGGER:-PT2H",
+      "ACTION:DISPLAY",
+      "DESCRIPTION:" + icsEscape("تذكير: موعدك في عيادة الحكيم بعد ساعتين"),
+      "END:VALARM",
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ].join("\r\n");
+  }
+
+  function downloadICS(record) {
+    var ics = buildICS(record);
+    var blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "hakim-" + record.id + ".ics";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  /* ------------------------------------------------------------------------
+     15. تفاصيل الموعد
+     ------------------------------------------------------------------------ */
+  function renderDetails(record) {
+    var service = getService(record.serviceId) || { name: "موعد", shortName: "موعد", duration: 0 };
+    var doctor = getDoctor(record.doctorId);
+    var patient = record.patient || {};
+    var date = parseISO(record.date);
+    var status = appointmentStatus(record);
+    var upcoming = !status.past && record.status !== "cancelled";
+
+    var actions =
+      (upcoming
+        ? '<button class="appt-action" type="button" data-action="add-calendar" data-ref="' + esc(record.id) + '">' +
+          icon("calendar") + " أضف للتقويم</button>"
+        : "") +
+      (upcoming
+        ? '<button class="appt-action appt-action--primary" type="button" data-action="reschedule" data-ref="' +
+          esc(record.id) + '">' + icon("edit") + " إعادة جدولة</button>" +
+          '<button class="appt-action appt-action--danger" type="button" data-action="cancel-booking" data-ref="' +
+          esc(record.id) + '">' + icon("close") + " إلغاء الموعد</button>"
+        : '<button class="appt-action" type="button" data-action="rebook" data-ref="' + esc(record.id) + '">' +
+          icon("refresh") + " حجز موعد جديد</button>") +
+      '<a class="appt-action" href="' + esc(whatsappLink(record)) +
+        '" target="_blank" rel="noopener">' + icon("whatsapp") + " واتساب</a>";
+
+    return (
+      '<div class="details-head">' +
+        '<span class="review-appt__date"><strong>' + (date ? date.getDate() : "—") +
+          "</strong><small>" + (date ? MONTHS[date.getMonth()] : "") + "</small></span>" +
+        '<div class="details-head__meta"><strong style="font-size:1rem;font-weight:800">' +
+          esc(service.shortName) + "</strong><small>" + esc(formatLongDate(record.date)) +
+          " · " + esc(record.time) + "</small></div>" +
+        '<span class="status-pill ' + status.cls + '">' + status.label + "</span>" +
+      "</div>" +
+      '<div class="success-details">' +
+        "<div><small>رقم الحجز</small><strong dir=\"ltr\">" + esc(record.id) + "</strong></div>" +
+        "<div><small>الطبيب</small><strong>" + esc(doctor ? doctor.name : "—") + "</strong></div>" +
+        "<div><small>المريض</small><strong>" + esc(patient.name || "—") + "</strong></div>" +
+        "<div><small>الهاتف</small><strong dir=\"ltr\">" + esc(patient.phone || "—") + "</strong></div>" +
+        (patient.age ? "<div><small>العمر</small><strong>" + esc(patient.age) + " سنة</strong></div>" : "") +
+      "</div>" +
+      (patient.notes
+        ? '<div class="notice notice--info details-note">' + icon("notes") +
+          "<div><strong>ملاحظات:</strong> " + esc(patient.notes).replace(/\n/g, "<br>") + "</div></div>"
+        : "") +
+      (record.status === "pending"
+        ? '<div class="notice notice--warn details-note">' + icon("phone") +
+          "<div>هذا الموعد بانتظار التأكيد الهاتفي. اتصل بالعيادة على <strong>" +
+          esc(clinic.phoneDisplay) + "</strong> أو أرسل البطاقة الطبية عبر واتساب.</div></div>"
+        : "") +
+      '<div class="details-actions">' + actions + "</div>"
+    );
+  }
+
+  function openDetails(ref) {
+    var record = findBooking(ref);
+    if (!record) {
+      toast("error", "الموعد غير موجود", "ربما حُذف من هذا الجهاز.");
+      return;
+    }
+    var title = $("#detailsTitle");
+    var body = $("#detailsBody");
+    if (title) title.textContent = "تفاصيل الموعد";
+    if (body) body.innerHTML = renderDetails(record);
+    var dlg = $("#detailsDialog");
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  /* ------------------------------------------------------------------------
+     16. إعادة الجدولة والإلغاء والحذف
+     ------------------------------------------------------------------------ */
+  function startReschedule(ref) {
+    var record = findBooking(ref);
+    if (!record) return;
+    if (record.status === "cancelled") {
+      toast("error", "لا يمكن تعديل موعد ملغى", "يمكنك حجز موعد جديد بدلًا منه.");
+      return;
+    }
+    if (dateTimeOf(record.date, record.time) < new Date()) {
+      toast("error", "الموعد منتهٍ", "لا يمكن إعادة جدولة موعد مضى. احجز موعدًا جديدًا.");
+      return;
+    }
+    var service = getService(record.serviceId);
+    booking = newBookingState(record.serviceId);
+    booking.step = 2;
+    booking.doctorId = record.doctorId || (service ? defaultDoctor(service.id).id : "");
+    booking.date = record.date;
+    booking.time = record.time;
+    booking.patient = {
+      name: (record.patient && record.patient.name) || "",
+      phone: (record.patient && record.patient.phone) || "",
+      age: record.patient && record.patient.age != null ? String(record.patient.age) : "",
+      notes: (record.patient && record.patient.notes) || ""
+    };
+    booking.consent = true;
+    booking.editingId = record.id;
+    booking.windowOffset = windowOffsetFor(record.date);
+    renderBooking();
+    scrollToBooking();
+    focusWizard();
+    toast("info", "وضع التعديل", "اختر التاريخ أو الساعة الجديدة ثم احفظ التعديلات.");
+  }
+
+  function cancelBooking(ref) {
+    var record = findBooking(ref);
+    if (!record || record.status === "cancelled") return;
+    var service = getService(record.serviceId);
+    askConfirm({
+      title: "إلغاء الموعد؟",
+      body: "سيتم إلغاء موعد " + (service ? service.shortName : "") + " يوم " +
+        formatMediumDate(record.date) + " على الساعة " + record.time +
+        ". يمكنك حجز موعد جديد لاحقًا.",
+      okLabel: "نعم، ألغِ الموعد",
+      danger: true,
+      icon: "alert"
+    }).then(function (confirmed) {
+      if (!confirmed) return;
+      record.status = "cancelled";
+      record.updatedAt = new Date().toISOString();
+      saveBookings();
+      if (booking.saved && booking.saved.id === ref) {
+        booking = newBookingState();
+        renderBooking();
+      }
+      renderAppointments();
+      refreshNextSlot();
+      toast("success", "تم إلغاء الموعد", "رقم الحجز " + ref + " أصبح ملغى.");
+    });
+  }
+
+  function deleteBooking(ref) {
+    var record = findBooking(ref);
+    if (!record) return;
+    askConfirm({
+      title: "حذف الموعد نهائيًا؟",
+      body: "سيُحذف هذا الموعد من ذاكرة جهازك ولا يمكن استرجاعه. إن كنت تريد الاحتفاظ بسجل الموعد، استخدم الإلغاء بدلًا من الحذف.",
+      okLabel: "حذف نهائي",
+      danger: true,
+      icon: "trash"
+    }).then(function (confirmed) {
+      if (!confirmed) return;
+      bookings = bookings.filter(function (b) { return b.id !== ref; });
+      saveBookings();
+      if (booking.saved && booking.saved.id === ref) {
+        booking = newBookingState();
+        renderBooking();
+      }
+      renderAppointments();
+      refreshNextSlot();
+      toast("success", "تم حذف الموعد", "أُزيل الموعد " + ref + " من هذا الجهاز.");
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     17. تأثير الاحتفال
+     ------------------------------------------------------------------------ */
+  function fireConfetti() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var layer = document.createElement("div");
+    layer.className = "confetti-layer";
+    layer.setAttribute("aria-hidden", "true");
+    var colors = ["#C9A227", "#E7CD7D", "#0B5348", "#2E9A85", "#F0D58A", "#A85B60"];
+
+    for (var i = 0; i < 42; i += 1) {
+      var piece = document.createElement("span");
+      piece.className = "confetti-piece";
+      piece.style.left = (Math.random() * 100) + "%";
+      piece.style.background = colors[i % colors.length];
+      piece.style.animationDuration = (2.2 + Math.random() * 1.8) + "s";
+      piece.style.animationDelay = (Math.random() * 0.5) + "s";
+      piece.style.setProperty("--drift", (Math.random() * 180 - 90) + "px");
+      piece.style.setProperty("--spin", (Math.random() * 900 + 360) + "deg");
+      layer.appendChild(piece);
+    }
+
+    document.body.appendChild(layer);
+    window.setTimeout(function () {
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
+    }, 4600);
+  }
+
+  /* ------------------------------------------------------------------------
+     18. أحداث الواجهة
+     ------------------------------------------------------------------------ */
+  function scrollToAppointments() {
+    var section = document.getElementById("appointments");
+    if (!section) return;
+    var header = document.getElementById("siteHeader");
+    var offset = (header ? header.offsetHeight : 0) + 12;
+    window.scrollTo({
+      top: Math.max(0, section.getBoundingClientRect().top + window.scrollY - offset),
+      behavior: "smooth"
+    });
+  }
+
+  function handleWizardNext() {
+    if (booking.step === 1) {
+      if (!booking.serviceId) {
+        toast("error", "اختر خدمة أولًا", "حدّد الخدمة المطلوبة للمتابعة.");
+        return;
+      }
+      booking.step = 2;
+      renderBooking();
+      focusWizard();
+      return;
+    }
+
+    if (booking.step === 2) {
+      var service = bookingService();
+      if (service && service.mode === "contact") return;
+      if (!booking.doctorId) {
+        toast("error", "اختر الطبيب", "حدّد الطبيب الذي ترغب في الحجز معه.");
+        return;
+      }
+      booking.step = 3;
+      renderBooking();
+      focusWizard();
+    }
+  }
+
+  function handleAction(event) {
+    var trigger = event.target.closest ? event.target.closest("[data-action]") : null;
+    if (!trigger) return;
+    var action = trigger.dataset.action;
+
+    switch (action) {
+      case "toggle-theme":
+        toggleTheme();
+        break;
+
+      case "install":
+        handleInstall();
+        break;
+
+      case "dismiss-install": {
+        var banner = $("#installBanner");
+        if (banner) banner.hidden = true;
+        try { localStorage.setItem(INSTALL_KEY, "1"); } catch (err) { /* ignore */ }
+        break;
+      }
+
+      case "start-booking": {
+        var serviceId = trigger.dataset.service || "";
+        startBooking(serviceId);
+        break;
+      }
+
+      case "select-service": {
+        var nextService = getService(trigger.dataset.service);
+        if (!nextService) break;
+        if (booking.serviceId !== nextService.id) {
+          booking.serviceId = nextService.id;
+          booking.doctorId = "";
+          booking.date = "";
+          booking.time = "";
+          booking.errors = {};
+        }
+        renderBooking();
+        break;
+      }
+
+      case "select-doctor":
+        if (booking.doctorId !== trigger.dataset.doctor) {
+          booking.doctorId = trigger.dataset.doctor;
+          booking.time = "";
+        }
+        renderBooking();
+        break;
+
+      case "date-prev":
+        booking.windowOffset = Math.max(0, booking.windowOffset - 14);
+        renderBooking();
+        break;
+
+      case "date-next":
+        booking.windowOffset = Math.min(42, booking.windowOffset + 14);
+        renderBooking();
+        break;
+
+      case "select-date": {
+        var iso = trigger.dataset.date;
+        var parsed = parseISO(iso);
+        if (!parsed || isClosedDay(parsed)) break;
+        if (booking.date !== iso) booking.time = "";
+        booking.date = iso;
+        booking.windowOffset = windowOffsetFor(iso);
+        renderBooking(true);
+        break;
+      }
+
+      case "select-slot":
+        booking.time = trigger.dataset.time || "";
+        renderBooking(true);
+        break;
+
+      case "wizard-next":
+        handleWizardNext();
+        break;
+
+      case "wizard-back":
+        booking.step = Math.max(1, booking.step - 1);
+        renderBooking();
+        focusWizard();
+        break;
+
+      case "submit-booking":
+        persistBooking();
+        break;
+
+      case "book-another":
+        booking = newBookingState();
+        renderBooking();
+        scrollToBooking();
+        focusWizard();
+        break;
+
+      case "cancel-edit":
+        booking = newBookingState();
+        renderBooking();
+        toast("info", "تم إلغاء التعديل", "عاد الحجز الأصلي كما هو. يمكنك حجز موعد جديد.");
+        break;
+
+      case "edit-step": {
+        var step = Number(trigger.dataset.step);
+        if (step >= 1 && step <= 3) {
+          booking.step = step;
+          renderBooking();
+          focusWizard();
+        }
+        break;
+      }
+
+      case "filter-appointments":
+        setAppointmentsFilter(trigger.dataset.filter);
+        break;
+
+      case "view-appointments":
+        setAppointmentsFilter("upcoming");
+        scrollToAppointments();
+        break;
+
+      case "view-details":
+        openDetails(trigger.dataset.ref);
+        break;
+
+      case "add-calendar": {
+        var calRecord = findBooking(trigger.dataset.ref);
+        if (!calRecord) {
+          toast("error", "الموعد غير موجود", "تعذّر العثور على الموعد على هذا الجهاز.");
+          break;
+        }
+        downloadICS(calRecord);
+        toast("success", "تم تنزيل ملف التقويم", "افتح الملف لإضافة الموعد إلى تقويم هاتفك.");
+        break;
+      }
+
+      case "reschedule":
+        closeDialog(trigger);
+        startReschedule(trigger.dataset.ref);
+        break;
+
+      case "cancel-booking":
+        closeDialog(trigger);
+        cancelBooking(trigger.dataset.ref);
+        break;
+
+      case "delete-booking":
+        closeDialog(trigger);
+        deleteBooking(trigger.dataset.ref);
+        break;
+
+      case "rebook": {
+        var old = findBooking(trigger.dataset.ref);
+        if (!old) break;
+        closeDialog(trigger);
+        startBooking(old.serviceId, null);
+        break;
+      }
+
+      case "open-gallery":
+        openGallery(trigger.dataset.service, trigger.dataset.index);
+        break;
+
+      case "gallery-prev":
+        stepGallery(-1);
+        break;
+
+      case "gallery-next":
+        stepGallery(1);
+        break;
+
+      case "gallery-select":
+        galleryState.index = Number(trigger.dataset.index) || 0;
+        renderGallery();
+        break;
+
+      case "close-dialog":
+        closeDialog(trigger);
+        break;
+
+      case "open-privacy": {
+        var privacy = $("#privacyDialog");
+        if (privacy && !privacy.open) privacy.showModal();
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  function handleBookingInput(event) {
+    var target = event.target;
+    if (!target || !target.dataset || !target.dataset.field) return;
+    var field = target.dataset.field;
+    if (field === "consent") booking.consent = target.checked;
+    else booking.patient[field] = target.value;
+
+    if (booking.errors[field]) {
+      delete booking.errors[field];
+      paintPatientErrors();
+    }
+    if (field === "consent" && target.checked && booking.errors.consent) {
+      delete booking.errors.consent;
+      paintPatientErrors();
+    }
+  }
+
+  function initBooking() {
+    booking = newBookingState();
+    renderBooking();
+
+    document.addEventListener("click", handleAction);
+
+    var body = $("#bookingBody");
+    if (body) {
+      body.addEventListener("input", handleBookingInput);
+      body.addEventListener("change", handleBookingInput);
+      body.addEventListener("submit", function (event) {
+        event.preventDefault();
+        handleWizardNext();
+      });
+    }
+  }
+
+  init();
+})();
