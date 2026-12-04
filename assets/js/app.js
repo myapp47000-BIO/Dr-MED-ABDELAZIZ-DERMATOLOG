@@ -47,7 +47,7 @@
     help_title:{ar:"تحتاج مساعدة؟",fr:"Besoin d'aide ?"},help_desc:{ar:"فريق العيادة جاهز للإجابة على أسئلتك.",fr:"L'équipe est prête à vous répondre."},wa_clinic:{ar:"واتساب العيادة",fr:"WhatsApp clinique"},
     footer_desc:{ar:"عيادة متخصصة في طب وجراحة الجلد بغرداية. نضع صحتك وثقتك في قلب اهتمامنا.",fr:"Clinique spécialisée en dermatologie à Ghardaïa. Votre santé et votre confiance sont notre priorité."},
     footer_nav:{ar:"التنقل",fr:"Navigation"},footer_contact:{ar:"التواصل",fr:"Contact"},footer_hours:{ar:"أوقات العمل",fr:"Horaires"},
-    rights:{ar:"جميع الحقوق محفوظة.",fr:"Tous droits réservés."},disclaimer:{ar:"هذا التطبيق أداة لحجز المواعيد ولا يُغني عن الاستشارة الطبية. في الحالات الطارئة اتصل بالعيادة أو بالطوارئ.",fr:"Cette application est un outil de réservation et ne remplace pas la consultation médicale. En cas d'urgence, contactez la clinique ou les urgences."},
+    rights:{ar:"جميع الحقوق محفوظة.",fr:"Tous droits réservés."},disclaimer:{ar:"",fr:""},
     assistant_title:{ar:"مساعد العيادة",fr:"Assistant de la clinique"},assistant_sub:{ar:"إرشاد حول الخدمات والحجز — ليس بديلاً عن الاستشارة الطبية",fr:"Aide sur les services et la réservation — pas un avis médical"},
     assistant_welcome:{ar:"مرحبًا بك في عيادة الحكيم عبد العزيز م. يمكنني مساعدتك في معرفة الخدمات، طريقة الحجز، وأوقات العمل. اكتب سؤالك أو اختر سؤالًا جاهزًا.",fr:"Bienvenue à la Clinique El Hakim Abdelaziz M. Je peux vous aider sur les services, la réservation et les horaires."},
     assistant_placeholder:{ar:"اكتب سؤالك هنا...",fr:"Écrivez votre question..."},
@@ -2256,7 +2256,7 @@
 
     if (hasAny(["خدم", "علاج", "ليزر", "بوتوكس", "فيلر", "بلازما", "هيدرافاسيال", "تذويب", "جراح", "حب شباب", "اكزيما", "صدفيه", "بهاق"])) {
       var names = H.services.map(function (s) { return "• " + s.name; }).join("\n");
-      var extra = "للحالات الجلدية (حب الشباب، الأكزيما، الصدفية، البهاق، التساقط...) يُنصح بحجز استشارة جلدية للتشخيص. هذا المساعد للإرشاد العام فقط ولا يغني عن الاستشارة الطبية.";
+      var extra = "للحالات الجلدية (حب الشباب، الأكزيما، الصدفية، البهاق، التساقط...) يُنصح بحجز استشارة جلدية للتشخيص.";
       return {
         text: "خدمات العيادة:\n" + names + "\n\n" + extra,
         links: links
