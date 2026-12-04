@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.14",
+    version: "1.1.15",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
@@ -140,6 +140,29 @@ window.HAKIM = {
           src: "assets/img/services/laser-soprano.jpg",
           alt: "مقارنة أجهزة الليزر Soprano Titanium وCynosure Elite+ لإزالة الشعر",
           caption: "أجهزة ليزر Soprano Titanium وCynosure Elite+ حسب لون البشرة ونوع الشعر"
+        }
+      ]
+    },
+    {
+      id: "laser-hair-tattoo",
+      name: "ليزر إزالة الشعر والوشم (Alexandrit & Q-switched)",
+      shortName: "ليزر الشعر والوشم",
+      icon: "laser",
+      duration: 30,
+      mode: "contact",
+      desc: "إزالة الشعر بتقنية Alexandrit، وإزالة الوشم والتصبغات بتقنية Q-switched، حسب نوع البشرة ولون الشعر والوشم.",
+      tags: ["Alexandrit", "Q-switched", "إزالة الوشم"],
+      accent: "gold",
+      images: [
+        {
+          src: "assets/img/services/cosmetic-q-switch.jpg",
+          alt: "جهاز ليزر Q-Switch Nd:YAG لإزالة الوشم والتصبغات في عيادة الحكيم",
+          caption: "ليزر Q-switched لإزالة الوشم والتصبغات وتنقية البشرة"
+        },
+        {
+          src: "assets/img/services/laser-soprano.jpg",
+          alt: "أجهزة ليزر إزالة الشعر في عيادة الحكيم",
+          caption: "أجهزة ليزر إزالة الشعر حسب لون البشرة ونوع الشعر"
         }
       ]
     },
@@ -304,10 +327,6 @@ window.HAKIM = {
     {
       q: "هل بياناتي ومعلوماتي الطبية محفوظة؟",
       a: "هذا التطبيق لا يحفظ بيانات الحجز على جهازك. عند فتح رابط الحجز، تُدخل بياناتك مباشرة في منصة زكال الرسمية التابعة للعيادة وتخضع لسياسة الخصوصية الخاصة بها."
-    },
-    {
-      q: "هل التطبيق بديل عن الاستشارة الطبية؟",
-      a: "لا. التطبيق أداة لحجز المواعيد وتنظيمها فقط، ولا يقدّم تشخيصًا أو وصفة طبية. في الحالات الطارئة اتصل بالعيادة أو بالطوارئ."
     }
   ],
 

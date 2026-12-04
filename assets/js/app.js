@@ -2088,6 +2088,177 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     16. المساعد الاستشاري (محلي)
+     ------------------------------------------------------------------------ */
+  function assistantPanel() { return document.getElementById("assistantPanel"); }
+  function assistantMessages() { return document.getElementById("assistantMessages"); }
+
+  function toggleAssistant(force) {
+    var panel = assistantPanel();
+    var fab = document.querySelector('[data-action="toggle-assistant"][aria-controls="assistantPanel"]');
+    if (!panel) return;
+    var open = typeof force === "boolean" ? force : panel.hidden;
+    panel.hidden = !open;
+    if (fab) fab.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      var input = document.getElementById("assistantInput");
+      if (input) input.focus({ preventScroll: true });
+    }
+  }
+
+  function appendAssistantMessage(text, who, links) {
+    var box = assistantMessages();
+    if (!box) return;
+    var div = document.createElement("div");
+    div.className = "assistant-msg assistant-msg--" + (who === "user" ? "user" : "bot");
+    var p = document.createElement("p");
+    p.textContent = text;
+    div.appendChild(p);
+    if (links && links.length) {
+      var actions = document.createElement("div");
+      actions.className = "assistant-msg__links";
+      links.forEach(function (link) {
+        var a = document.createElement(link.action ? "button" : "a");
+        a.className = "assistant-link";
+        if (link.action) {
+          a.type = "button";
+          a.setAttribute("data-action", link.action);
+          if (link.service) a.setAttribute("data-service", link.service);
+          if (link.hrefTarget) a.setAttribute("data-href", link.hrefTarget);
+        } else {
+          a.href = link.href;
+          if (link.external) { a.target = "_blank"; a.rel = "noopener"; }
+        }
+        a.textContent = link.label;
+        actions.appendChild(a);
+      });
+      div.appendChild(actions);
+    }
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function normalizeText(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ة/g, "ه")
+      .replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و")
+      .replace(/ئ/g, "ي")
+      .replace(/ء/g, "")
+      .replace(/[^\u0600-\u06FFa-z0-9\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function assistantAnswer(question) {
+    var q = normalizeText(question);
+    var links = [
+      { label: "احجز موعدًا", action: "start-booking" },
+      { label: "اتصل بالعيادة", href: "tel:+21329586868" },
+      { label: "واتساب", href: "https://wa.me/213799605613", external: true }
+    ];
+
+    function hasAny(words) {
+      return words.some(function (w) { return q.indexOf(normalizeText(w)) !== -1; });
+    }
+
+    if (!q) {
+      return { text: "اكتب سؤالك وسأساعدك بخصوص الحجز أو الخدمات أو أوقات العمل.", links: links };
+    }
+
+    if (hasAny(["حجز", "موعد", "احجز", "كيف اسجل", "تسجيل", "طريقة الحجز"])) {
+      return {
+        text: "للفحوصات والمتابعة (الاستشارة الجلدية): يتم الحجز عبر التطبيق أيام السبت والثلاثاء ابتداءً من الساعة 08:00 صباحًا حسب الأماكن المتاحة (اختر الخدمة ثم الطبيب ثم رابط الحجز). أما بقية الخدمات الأخرى فيتم الحجز مباشرة عبر أرقام الهاتف/واتساب العيادة: 029 58 68 68 / 0799 60 56 13. وأدام الله لكم الصحة والعافية.",
+        links: links
+      };
+    }
+
+    if (hasAny(["ساع", "وقت", "متى", "تفتح", "تغلق", "دوام", "عمل"])) {
+      return {
+        text: "أوقات العمل: السبت إلى الخميس من 08:30 صباحًا إلى 14:00. يوم الجمعة مغلق. ملاحظة: حجز الفحوصات والمتابعة عبر التطبيق يكون أيام السبت والثلاثاء ابتداءً من 08:00 صباحًا حسب الأماكن المتاحة.",
+        links: links
+      };
+    }
+
+    if (hasAny(["عنوان", "مكان", "وين", "اين", "خريط", "غردايه"])) {
+      return {
+        text: "العيادة في غرداية، الجزائر. يمكنك فتح قسم «اتصل بنا» لرؤية الخريطة والعنوان، أو الاتصال مباشرة على 029 58 68 68.",
+        links: [
+          { label: "قسم الاتصال", href: "#contact" },
+          { label: "اتصل بالعيادة", href: "tel:+21329586868" }
+        ]
+      };
+    }
+
+    if (hasAny(["وشم", "تاتو", "اليكساندريت", "alexandrit", "q switched", "q-switched", "qswitched"]) || (hasAny(["ليزر"]) && hasAny(["شعر", "ازاله الشعر", "إزالة الشعر", "ازالة الوشم", "إزالة الوشم"]))) {
+      var laser = getService("laser-hair-tattoo");
+      return {
+        text: "نعم. تتوفر خدمة «" + (laser ? laser.name : "ليزر إزالة الشعر والوشم") + "». إزالة الشعر بتقنية Alexandrit، وإزالة الوشم/التصبغات بتقنية Q-switched حسب نوع البشرة ولون الشعر/الوشم. الحجز لهذه الخدمة يكون مباشرة عبر الهاتف أو واتساب العيادة.",
+        links: [
+          { label: "احجز عبر واتساب", href: "https://wa.me/" + clinic.whatsapp + "?text=" + encodeURIComponent("السلام عليكم، أرغب في حجز موعد لخدمة: ليزر إزالة الشعر والوشم (Alexandrit & Q-switched)"), external: true },
+          { label: "اتصل بالعيادة", href: "tel:" + clinic.phoneRaw }
+        ]
+      };
+    }
+
+    if (hasAny(["خدم", "علاج", "ليزر", "بوتوكس", "فيلر", "بلازما", "هيدرافاسيال", "تذويب", "جراح", "حب شباب", "اكزيما", "صدفيه", "بهاق"])) {
+      var names = H.services.map(function (s) { return "• " + s.name; }).join("\n");
+      var extra = "للحالات الجلدية (حب الشباب، الأكزيما، الصدفية، البهاق، التساقط...) يُنصح بحجز استشارة جلدية للتشخيص. هذا المساعد للإرشاد العام فقط ولا يغني عن الاستشارة الطبية.";
+      return {
+        text: "خدمات العيادة:\n" + names + "\n\n" + extra,
+        links: links
+      };
+    }
+
+    if (hasAny(["سعر", "ثمن", "كم", "تكلف"])) {
+      return {
+        text: "تختلف التكلفة حسب الحالة ونوع الخدمة وعدد الجلسات. للحصول على السعر الدقيق، تواصل مع العيادة عبر الهاتف أو واتساب أو احجز استشارة تقييم.",
+        links: links
+      };
+    }
+
+    if (hasAny(["الغاء", "تعديل", "تغيير"])) {
+      return {
+        text: "يمكنك تعديل أو إلغاء موعد الاستشارة من رابط الحجز نفسه على منصة زكال، أو التواصل مع العيادة مباشرة على 029 58 68 68 / واتساب.",
+        links: links
+      };
+    }
+
+    // FAQ keyword fallback
+    var best = null;
+    var bestScore = 0;
+    H.faqs.forEach(function (faq) {
+      var hay = normalizeText(faq.q + " " + faq.a);
+      var score = 0;
+      q.split(" ").forEach(function (token) {
+        if (token.length < 3) return;
+        if (hay.indexOf(token) !== -1) score += 1;
+      });
+      if (score > bestScore) { bestScore = score; best = faq; }
+    });
+    if (best && bestScore > 0) {
+      return { text: best.a, links: links };
+    }
+
+    return {
+      text: "يمكنني مساعدتك في: طريقة الحجز، أوقات العمل، خدمات العيادة (بما فيها ليزر إزالة الشعر والوشم Alexandrit & Q-switched)، والعنوان. للحالة الطبية الخاصة، الأفضل حجز استشارة جلدية لأن هذا المساعد للإرشاد العام فقط.",
+      links: links
+    };
+  }
+
+  function askAssistant(question) {
+    var q = String(question || "").trim();
+    if (!q) return;
+    appendAssistantMessage(q, "user");
+    var answer = assistantAnswer(q);
+    window.setTimeout(function () {
+      appendAssistantMessage(answer.text, "bot", answer.links);
+    }, 120);
+  }
+
   function handleAction(event) {
     var trigger = event.target.closest ? event.target.closest("[data-action]") : null;
     if (!trigger) return;
@@ -2268,6 +2439,18 @@
         closeDialog(trigger);
         break;
 
+      case "toggle-assistant":
+        toggleAssistant();
+        break;
+
+      case "assistant-ask": {
+        var q = trigger.dataset.question || trigger.textContent || "";
+        var input = document.getElementById("assistantInput");
+        if (input) input.value = q;
+        askAssistant(q);
+        break;
+      }
+
       case "open-privacy": {
         var privacy = $("#privacyDialog");
         if (privacy && !privacy.open) privacy.showModal();
@@ -2300,7 +2483,18 @@
     booking = newBookingState();
     renderBooking();
 
-    document.addEventListener("click", handleAction);
+    var assistantForm = document.getElementById("assistantForm");
+  if (assistantForm) {
+    assistantForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var input = document.getElementById("assistantInput");
+      var question = input ? input.value : "";
+      if (input) input.value = "";
+      askAssistant(question);
+    });
+  }
+
+  document.addEventListener("click", handleAction);
 
     var body = $("#bookingBody");
     if (body) {
