@@ -1,5 +1,5 @@
 /* ==========================================================================
-   عيادة الحكيم — تطبيق حجز المواعيد
+   عيادة الحكيم عبد العزيز م — تطبيق حجز المواعيد
    يعمل دون إطار عمل، ويحفظ المواعيد محليًا في المتصفح.
    ========================================================================== */
 (function () {
@@ -12,6 +12,55 @@
   if (!H) return;
 
   var clinic = H.clinic;
+  /* ------------------------------------------------------------------------
+     0. اللغة (AR / FR)
+     ------------------------------------------------------------------------ */
+  var LANG_KEY = "hakim.lang";
+  function getLang() { try { return localStorage.getItem(LANG_KEY) === "fr" ? "fr" : "ar"; } catch (e) { return "ar"; } }
+  var currentLang = getLang();
+  function isFr() { return currentLang === "fr"; }
+  function t(ar, fr) { return isFr() ? fr : ar; }
+  var I18N = {
+    announce:{ar:"احجز استشارتك داخل التطبيق، أو تواصل مع العيادة عبر <strong>واتساب</strong> أو <strong>الهاتف</strong> لحجز بقية الخدمات",fr:"Réservez votre consultation dans l'application, ou contactez la clinique par <strong>WhatsApp</strong> ou <strong>téléphone</strong> pour les autres services."},
+    book_now:{ar:"احجز موعدًا",fr:"Rendez-vous"},
+    nav_home:{ar:"الرئيسية",fr:"Accueil"},nav_services:{ar:"الخدمات",fr:"Services"},nav_clinic:{ar:"العيادة",fr:"Clinique"},nav_booking:{ar:"الحجز",fr:"Réservation"},nav_mybooking:{ar:"حجزك",fr:"Mes RDV"},nav_contact:{ar:"اتصل بنا",fr:"Contact"},
+    hero_title:{ar:"استشارة تثق بها،<br><span class=\"accent\">وخدمة أفضل نسعى إليها.</span>",fr:"Une consultation de confiance,<br><span class=\"accent\">un service de qualité.</span>"},
+    hero_lead:{ar:"احجز استشارتك في طب وجراحة الجلد مع د. عبد العزيز محمد أو أخصائية الجلد المساعدة في غرداية، واختر الوقت المناسب مباشرة عبر رابط الحجز الرسمي.",fr:"Réservez votre consultation en dermatologie avec le Dr. Abdelaziz Mohamed ou l'assistante spécialiste à Ghardaïa, et choisissez l'horaire via le lien officiel."},
+    book_now_cta:{ar:"احجز موعدك الآن",fr:"Réserver maintenant"},explore_services:{ar:"استكشف الخدمات",fr:"Voir les services"},download_app:{ar:"تنزيل التطبيق",fr:"Télécharger l'app"},
+    trust_1:{ar:"حجز مباشر أو بالتطبيق",fr:"Réservation directe ou via l'app"},trust_2:{ar:"اختيار الوقت",fr:"Choix de l'horaire"},trust_3:{ar:"خصوصية تامة",fr:"Confidentialité"},
+    services_eyebrow:{ar:"خدماتنا",fr:"Nos services"},services_title:{ar:"عناية متكاملة لبشرتك",fr:"Des soins complets pour votre peau"},services_desc:{ar:"من الاستشارة الطبية الدقيقة إلى الجراحة والتجميل والليزر، كل ما تحتاجه بشرتك في مكان واحد.",fr:"De la consultation médicale à la chirurgie, l'esthétique et le laser : tout au même endroit."},
+    how_eyebrow:{ar:"خطوات بسيطة",fr:"Étapes simples"},how_title:{ar:"الحجز في خطوات بسيطة",fr:"Réserver en quelques étapes"},how_desc:{ar:"الاستشارة الجلدية تُحجز بالتطبيق مع اختيار الطبيب، وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"La consultation se réserve dans l'application. Les autres services par WhatsApp ou téléphone."},
+    step1_t:{ar:"اختر الخدمة",fr:"Choisissez le service"},step1_d:{ar:"استشارة جلدية ومتابعة، أو إحدى خدمات العناية والليزر والتجميل.",fr:"Consultation dermatologique ou autre service de soin, laser et esthétique."},
+    step2_t:{ar:"اختر الطريقة",fr:"Choisissez le mode"},step2_d:{ar:"للاستشارة: اختر الطبيب بالتطبيق. للخدمات الأخرى: احجز مباشرة عبر واتساب أو الهاتف.",fr:"Consultation : choisissez le médecin dans l'app. Autres services : WhatsApp ou téléphone."},
+    step3_t:{ar:"أكمل الحجز",fr:"Confirmez"},step3_d:{ar:"أكمل اختيار الوقت على رابط زكال للاستشارة، أو نسّق موعدك مباشرة مع العيادة.",fr:"Choisissez l'horaire sur Zcal, ou contactez directement la clinique."},
+    about_eyebrow:{ar:"عن العيادة",fr:"À propos"},about_title:{ar:"عناية متخصصة،<br>بلمسة إنسانية.",fr:"Des soins spécialisés,<br>avec une touche humaine."},
+    about_p:{ar:"عيادة الحكيم عبد العزيز م، أخصائي الأمراض الجلدية والتناسلية والليزر، عيادة متخصصة بغرداية. نجمع بين الاستشارة الطبية الدقيقة، الجراحة الجلدية، التجميل غير الجراحي وجلسات الليزر، في بيئة منظمة تحترم خصوصية المريض ووقته.",fr:"Clinique El Hakim Abdelaziz M., spécialiste en dermatologie, vénérologie et laser à Ghardaïa. Consultation précise, chirurgie dermatologique, esthétique et laser."},
+    about_l1:{ar:"تشخيص دقيق وخطة علاج واضحة",fr:"Diagnostic précis et plan clair"},about_l2:{ar:"متابعة شخصية بعد الجلسات والعمليات",fr:"Suivi personnalisé après les séances"},about_l3:{ar:"مواعيد منظمة واحترام لوقت المريض",fr:"Rendez-vous organisés"},
+    fact_days:{ar:"أيام العمل",fr:"Jours"},fact_hours:{ar:"التوقيت",fr:"Horaires"},fact_city:{ar:"المدينة",fr:"Ville"},fact_days_v:{ar:"السبت – الخميس",fr:"Samedi – Jeudi"},fact_hours_v:{ar:"08:30 – 14:00",fr:"08:30 – 14:00"},fact_city_v:{ar:"غرداية",fr:"Ghardaïa"},
+    visit_clinic:{ar:"زور العيادة",fr:"Visiter la clinique"},book_consult:{ar:"احجز استشارتك",fr:"Réserver"},
+    booking_eyebrow:{ar:"حجز إلكتروني",fr:"Réservation en ligne"},booking_title:{ar:"احجز استشارتك أو تواصل مع العيادة",fr:"Réservez ou contactez la clinique"},booking_desc:{ar:"اختر الخدمة: الاستشارة الجلدية والمتابعة تُكمل حجزها داخل التطبيق، وبقية الخدمات تُوجَّه إلى واتساب أو هاتف العيادة.",fr:"La consultation/suivi se réserve dans l'app, les autres services via WhatsApp ou téléphone."},
+    note_title:{ar:"ملاحظة",fr:"Remarque"},note_text:{ar:"نعلم كافة الزوار أن أيام الحجز للفحوصات والمتابعة تتم عبر التطبيق أيام السبت والثلاثاء ابتداءً من الساعة 08:00 صباحًا حسب الأماكن المتاحة، أما الخدمات الأخرى عبر أرقام الهاتف العيادة. وأدام الله لكم الصحة والعافية.",fr:"Les RDV examens/suivi se font via l'application les samedi et mardi à partir de 08h00 selon disponibilité. Les autres services par téléphone de la clinique."},
+    links_eyebrow:{ar:"روابط الحجز",fr:"Liens de réservation"},links_title:{ar:"احجز أو تابع موعدك مباشرة",fr:"Réservez ou gérez votre RDV"},links_desc:{ar:"روابط الحجز الرسمية لكل طبيب. استخدم نفس الرابط لعرض موعدك أو تعديله أو إلغائه.",fr:"Liens officiels pour chaque médecin. Utilisez le même lien pour modifier ou annuler."},
+    new_booking:{ar:"حجز جديد",fr:"Nouveau RDV"},
+    faq_eyebrow:{ar:"أسئلة شائعة",fr:"FAQ"},faq_title:{ar:"كل ما تحتاج معرفته قبل موعدك",fr:"Avant votre rendez-vous"},faq_desc:{ar:"إجابات سريعة على أكثر الأسئلة تكرارًا. لم تجد إجابتك؟ تواصل معنا مباشرة.",fr:"Réponses aux questions fréquentes. Contactez-nous si besoin."},
+    contact_eyebrow:{ar:"تواصل معنا",fr:"Contact"},contact_title:{ar:"نحن قريبون منك",fr:"Nous sommes proches de vous"},contact_desc:{ar:"لأي استفسار أو حجز هاتفي، فريق العيادة في خدمتك خلال أوقات العمل.",fr:"Pour toute question ou réservation par téléphone, notre équipe est à votre service."},
+    help_title:{ar:"تحتاج مساعدة؟",fr:"Besoin d'aide ?"},help_desc:{ar:"فريق العيادة جاهز للإجابة على أسئلتك.",fr:"L'équipe est prête à vous répondre."},wa_clinic:{ar:"واتساب العيادة",fr:"WhatsApp clinique"},
+    footer_desc:{ar:"عيادة متخصصة في طب وجراحة الجلد بغرداية. نضع صحتك وثقتك في قلب اهتمامنا.",fr:"Clinique spécialisée en dermatologie à Ghardaïa. Votre santé et votre confiance sont notre priorité."},
+    footer_nav:{ar:"التنقل",fr:"Navigation"},footer_contact:{ar:"التواصل",fr:"Contact"},footer_hours:{ar:"أوقات العمل",fr:"Horaires"},
+    rights:{ar:"جميع الحقوق محفوظة.",fr:"Tous droits réservés."},disclaimer:{ar:"هذا التطبيق أداة لحجز المواعيد ولا يُغني عن الاستشارة الطبية. في الحالات الطارئة اتصل بالعيادة أو بالطوارئ.",fr:"Cette application est un outil de réservation et ne remplace pas la consultation médicale. En cas d'urgence, contactez la clinique ou les urgences."},
+    assistant_title:{ar:"مساعد العيادة",fr:"Assistant de la clinique"},assistant_sub:{ar:"إرشاد حول الخدمات والحجز — ليس بديلاً عن الاستشارة الطبية",fr:"Aide sur les services et la réservation — pas un avis médical"},
+    assistant_welcome:{ar:"مرحبًا بك في عيادة الحكيم عبد العزيز م. يمكنني مساعدتك في معرفة الخدمات، طريقة الحجز، وأوقات العمل. اكتب سؤالك أو اختر سؤالًا جاهزًا.",fr:"Bienvenue à la Clinique El Hakim Abdelaziz M. Je peux vous aider sur les services, la réservation et les horaires."},
+    assistant_placeholder:{ar:"اكتب سؤالك هنا...",fr:"Écrivez votre question..."},
+    assistant_q1:{ar:"كيف أحجز موعدًا؟",fr:"Comment réserver ?"},assistant_q2:{ar:"أوقات العمل",fr:"Horaires"},assistant_q3:{ar:"ما هي خدمات العيادة؟",fr:"Services de la clinique"},assistant_q4:{ar:"هل يوجد ليزر إزالة الشعر والوشم؟",fr:"Laser épilation/tatouage ?"},
+    status_checking:{ar:"جارٍ التحقق من أوقات العمل…",fr:"Vérification des horaires..."},
+    quick_hours:{ar:"أوقات العمل",fr:"Horaires"},quick_days:{ar:"السبت – الخميس",fr:"Samedi – Jeudi"},quick_location:{ar:"الموقع",fr:"Lieu"},quick_city:{ar:"غرداية",fr:"Ghardaïa"},quick_country:{ar:"الجزائر",fr:"Algérie"},quick_call:{ar:"اتصل بنا",fr:"Appelez-nous"},quick_or:{ar:"أو 0799 60 56 13",fr:"ou 0799 60 56 13"},
+    quick_booking_methods:{ar:"طرق الحجز",fr:"Modes de réservation"},quick_booking_direct:{ar:"حجز مباشر أو بالتطبيق",fr:"Directe ou via l'app"},quick_booking_consult:{ar:"استشارة أو تواصل",fr:"Consultation ou contact"},
+    booking_note_label:{ar:"ملاحظة مواعيد الحجز",fr:"Note sur les rendez-vous"},
+    quick_consult:{ar:"حجز الاستشارة",fr:"Réservation consultation"},quick_consult_title:{ar:"احجز استشارتك مع الطبيب المناسب",fr:"Réservez avec le bon médecin"},quick_consult_desc:{ar:"الاستشارة الجلدية والمتابعة تُحجز بالتطبيق عبر منصة زكال — وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"Consultation/suivi via Zcal. Autres services par WhatsApp ou téléphone."},
+    dr_abdelaziz:{ar:"د. عبد العزيز",fr:"Dr. Abdelaziz"},assistant_derm:{ar:"أخصائية الجلد",fr:"Assistante dermato"}
+  };
+  function tr(key){ var e=I18N[key]; return e ? (isFr()?e.fr:e.ar) : key; }
+
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -772,7 +821,7 @@
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then(function (choice) {
         if (choice && choice.outcome === "accepted") {
-          toast("success", "جارٍ تثبيت التطبيق", "ستجد أيقونة عيادة الحكيم على شاشتك الرئيسية.");
+          toast("success", "جارٍ تثبيت التطبيق", "ستجد أيقونة عيادة الحكيم عبد العزيز م على شاشتك الرئيسية.");
         }
         deferredPrompt = null;
         syncInstallButtons();
@@ -869,6 +918,7 @@
 
     initPwa();
     initBooking();
+    applyStaticI18n();
     renderBookingLinks();
   }
 
@@ -1781,7 +1831,7 @@
     var patient = record.patient || {};
     var pending = record.status === "pending";
     var lines = [
-      "مرحبًا عيادة الحكيم،",
+      "مرحبًا عيادة الحكيم عبد العزيز م،",
       "أنا " + (patient.name || "مريض") + " وأرغب في " + (pending ? "تأكيد طلب الحجز" : "تأكيد موعدي") + ".",
       "رقم الحجز: " + record.id,
       "الخدمة: " + (service ? service.name : record.serviceId),
@@ -1819,7 +1869,7 @@
     // الجزائر تعمل بالتوقيت UTC+1 طوال السنة
     var start = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], hm[0] - 1, hm[1], 0));
     var end = new Date(start.getTime() + duration * 60000);
-    var summary = "موعد " + (service ? service.shortName : "") + " — عيادة الحكيم";
+    var summary = "موعد " + (service ? service.shortName : "") + " — عيادة الحكيم عبد العزيز م";
     var description = [
       "رقم الحجز: " + record.id,
       "الطبيب: " + (doctor ? doctor.name : ""),
@@ -1842,12 +1892,12 @@
       "DTEND:" + icsDate(end),
       "SUMMARY:" + icsEscape(summary),
       "DESCRIPTION:" + icsEscape(description),
-      "LOCATION:" + icsEscape("عيادة الحكيم، غرداية، الجزائر"),
+      "LOCATION:" + icsEscape("عيادة الحكيم عبد العزيز م، غرداية، الجزائر"),
       "STATUS:" + (record.status === "pending" ? "TENTATIVE" : "CONFIRMED"),
       "BEGIN:VALARM",
       "TRIGGER:-PT2H",
       "ACTION:DISPLAY",
-      "DESCRIPTION:" + icsEscape("تذكير: موعدك في عيادة الحكيم بعد ساعتين"),
+      "DESCRIPTION:" + icsEscape("تذكير: موعدك في عيادة الحكيم عبد العزيز م بعد ساعتين"),
       "END:VALARM",
       "END:VEVENT",
       "END:VCALENDAR"
@@ -2259,12 +2309,154 @@
     }, 120);
   }
 
+
+  /* ------------------------------------------------------------------------
+     تطبيق اللغة على الواجهة
+     ------------------------------------------------------------------------ */
+  function setElText(el, val, html) {
+    if (!el) return;
+    if (html) { el.innerHTML = val; return; }
+    // preserve leading SVG icon if present
+    var svg = el.querySelector(':scope > svg.icon');
+    if (svg) {
+      // remove text nodes
+      Array.prototype.slice.call(el.childNodes).forEach(function (n) { if (n.nodeType === 3) el.removeChild(n); });
+      var span = el.querySelector(':scope > span[data-i18n-text]');
+      if (!span) { span = document.createElement('span'); span.setAttribute('data-i18n-text','1'); el.appendChild(span); }
+      span.textContent = val;
+      // but keep order: if original had text before svg in RTL/LTR, easier to just set last text span
+      return;
+    }
+    el.textContent = val;
+  }
+  function setBtnText(sel, text) {
+    var el = $(sel); if (!el) return;
+    // keep svg
+    var svg = el.querySelector('svg.icon');
+    Array.prototype.slice.call(el.childNodes).forEach(function (n) { if (n.nodeType === 3) n.textContent = ''; });
+    var span = el.querySelector('span[data-i18n-text]');
+    if (!span) { span = document.createElement('span'); span.setAttribute('data-i18n-text','1'); if (svg) el.insertBefore(span, svg); else el.appendChild(span); }
+    span.textContent = text + ' ';
+  }
+  function applyStaticI18n() {
+    document.documentElement.lang = isFr() ? "fr" : "ar";
+    document.documentElement.dir = isFr() ? "ltr" : "rtl";
+    document.title = isFr() ? "Clinique El Hakim Abdelaziz M. — Rendez-vous" : "عيادة الحكيم عبد العزيز م — حجز المواعيد";
+    var set = function(sel, key, html){ var el=$(sel); if(!el) return; if(html) el.innerHTML=tr(key); else setElText(el,tr(key),false); };
+    var setText = function(sel, key){ var el=$(sel); if(el) el.textContent = tr(key); };
+    setText('.announcement__inner p', 'announce'); $('.announcement__inner p') && ($('.announcement__inner p').innerHTML = tr('announce'));
+    setText('.announcement__link', 'book_now'); var ann=$('.announcement__link'); if(ann){ var svg=ann.querySelector('svg'); ann.innerHTML = tr('book_now') + ' '; if(svg) ann.appendChild(svg); }
+    setText('.main-nav a[data-nav="home"]','nav_home'); setText('.main-nav a[data-nav="services"]','nav_services'); setText('.main-nav a[data-nav="doctor"]','nav_clinic');
+    setText('.main-nav a[data-nav="booking"]','nav_booking'); setText('.main-nav a[data-nav="appointments"]','nav_mybooking'); setText('.main-nav a[data-nav="contact"]','nav_contact');
+    setBtnText('.header-cta','book_now');
+    var hero=$('#heroTitle'); if(hero) hero.innerHTML = tr('hero_title');
+    setText('.hero-copy__lead','hero_lead');
+    setBtnText('.hero-actions .btn--gold.btn--lg','book_now_cta');
+    setText('.hero-actions a.btn--ghost-light','explore_services');
+    setBtnText('.hero-actions .hero-install','download_app');
+    [['.hero-trust li:nth-child(1)','trust_1'],['.hero-trust li:nth-child(2)','trust_2'],['.hero-trust li:nth-child(3)','trust_3']].forEach(function(p){
+      var el=$(p[0]); if(!el) return; var svg=el.querySelector('svg'); el.innerHTML=''; if(svg) {el.appendChild(svg); el.appendChild(document.createTextNode(' '+tr(p[1])));} else el.textContent=tr(p[1]);
+    });
+    setText('#services .eyebrow','services_eyebrow'); setText('#servicesTitle','services_title'); setText('#services .section-head p','services_desc');
+    setBtnText('#services .section-head__action','book_now');
+    setText('#how .eyebrow','how_eyebrow'); setText('#howTitle','how_title'); setText('#how .section-head p','how_desc');
+    setText('.steps li:nth-child(1) h3','step1_t'); setText('.steps li:nth-child(1) p','step1_d');
+    setText('.steps li:nth-child(2) h3','step2_t'); setText('.steps li:nth-child(2) p','step2_d');
+    setText('.steps li:nth-child(3) h3','step3_t'); setText('.steps li:nth-child(3) p','step3_d');
+    setText('#doctor .about-copy .eyebrow','about_eyebrow'); var at=$('#doctorTitle'); if(at) at.innerHTML=tr('about_title'); setText('#doctor .about-copy > p','about_p');
+    [['.check-list li:nth-child(1)','about_l1'],['.check-list li:nth-child(2)','about_l2'],['.check-list li:nth-child(3)','about_l3']].forEach(function(p){ var el=$(p[0]); if(!el) return; var svg=el.querySelector('svg'); el.innerHTML=''; if(svg){el.appendChild(svg); el.appendChild(document.createTextNode(' '+tr(p[1])));} else el.textContent=tr(p[1]); });
+    setText('.about-facts div:nth-child(1) small','fact_days'); setText('.about-facts div:nth-child(1) strong','fact_days_v');
+    setText('.about-facts div:nth-child(2) small','fact_hours'); setText('.about-facts div:nth-child(2) strong','fact_hours_v');
+    setText('.about-facts div:nth-child(3) small','fact_city'); setText('.about-facts div:nth-child(3) strong','fact_city_v');
+    setBtnText('#doctor .about-actions button.btn--primary','book_consult'); setText('#doctor .about-actions a.btn--outline','visit_clinic');
+    setText('#booking .eyebrow','booking_eyebrow'); setText('#bookingTitle','booking_title'); setText('#booking .section-head p','booking_desc');
+    $$("#booking .booking-note, #appointments .booking-note, #faq .booking-note").forEach(function (n) { var strong = n.querySelector("strong"), p = n.querySelector("p"); if (strong) strong.textContent = tr("note_title"); if (p) p.textContent = tr("note_text"); n.setAttribute("aria-label", tr("booking_note_label")); });
+    setText('#appointments .eyebrow','links_eyebrow'); setText('#appointmentsTitle','links_title'); setText('#appointments .section-head p','links_desc'); setBtnText('#appointments .section-head__action','new_booking');
+    setText('#faq .eyebrow','faq_eyebrow'); setText('#faqTitle','faq_title'); setText('#faq .section-head p','faq_desc');
+    setText('#contact .eyebrow','contact_eyebrow'); setText('#contactTitle','contact_title'); setText('#contact .section-head p','contact_desc');
+    setText('.booking-help__title','help_title'); setText('.booking-help p','help_desc'); setText('.booking-help__link--wa span','wa_clinic');
+    setText('.footer-disclaimer','disclaimer');
+    // footer rights line keeps year span
+    var rightsP = document.querySelector('.footer-bottom p:first-child'); if (rightsP){ var yr = rightsP.querySelector('#year'); rightsP.innerHTML='© <span id="year">'+(new Date().getFullYear())+'</span> ' + (isFr()? 'Clinique El Hakim Abdelaziz M. ' : 'عيادة الحكيم عبد العزيز م، أخصائي الأمراض الجلدية والتناسلية والليزر. ') + tr('rights'); }
+    setText('.assistant-panel__head strong','assistant_title'); setText('.assistant-panel__head small','assistant_sub');
+    var aw = document.querySelector('.assistant-msg--bot p'); if(aw) aw.textContent = tr('assistant_welcome');
+    var ai = document.getElementById('assistantInput'); if(ai) ai.placeholder = tr('assistant_placeholder');
+    var chips = $$('.assistant-chip'); if(chips[0]) chips[0].textContent = tr('assistant_q1'); if(chips[1]) chips[1].textContent = tr('assistant_q2'); if(chips[2]) chips[2].textContent = tr('assistant_q3'); if(chips[3]) chips[3].textContent = tr('assistant_q4');
+    setText('.status-pill__text','status_checking');
+    setText('.quick-item:nth-child(1) small','quick_hours'); setText('.quick-item:nth-child(1) strong','quick_days');
+    setText('.quick-item:nth-child(2) small','quick_location'); setText('.quick-item:nth-child(2) strong','quick_city'); setText('.quick-item:nth-child(2) span','quick_country');
+    setText('.quick-item:nth-child(3) small','quick_call'); setText('.quick-item:nth-child(3) div span:last-child','quick_or');
+    setText('.quick-item:nth-child(4) small','quick_booking_methods'); setText('.quick-item:nth-child(4) strong','quick_booking_direct'); setText('.quick-item:nth-child(4) span','quick_booking_consult');
+    setText('.slot-banner .eyebrow','quick_consult'); setText('#quickBookingTitle','quick_consult_title'); setText('.slot-banner__copy small','quick_consult_desc');
+    setBtnText('.slot-banner__actions a.btn--gold','dr_abdelaziz'); setBtnText('.slot-banner__actions a.btn--ghost-light','assistant_derm');
+    var langBtn = $('[data-action="toggle-lang"]'); if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
+    $$("#booking .booking-note, #appointments .booking-note, #faq .booking-note").forEach(function (n) {
+      var strong = n.querySelector("strong"), p = n.querySelector("p");
+      if (strong) strong.textContent = tr("note_title");
+      if (p) p.textContent = tr("note_text");
+      n.setAttribute("aria-label", tr("booking_note_label"));
+    });
+    var langBtn = $('[data-action="toggle-lang"]');
+    if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
+    var frTitles = {
+      "consultation":"Consultation dermatologique et suivi","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial",
+      "laser":"Épilation laser Soprano","laser-hair-tattoo":"Épilation laser & tatouage (Alexandrit & Q-switched)","surgery":"Chirurgie dermatologique",
+      "cosmetic":"Esthétique dermatologique","filler-botox":"Filler & Botox","prp":"PRP cheveux","trichoscope":"Trichoscope"
+    };
+    var frShort = {"consultation":"Consultation","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial","laser":"Laser Soprano","laser-hair-tattoo":"Laser cheveux/tatouage","surgery":"Chirurgie","cosmetic":"Esthétique","filler-botox":"Filler & Botox","prp":"PRP","trichoscope":"Trichoscope"};
+    var frDesc = {
+      "consultation":"Diagnostic précis et plan de traitement pour les maladies de la peau, cheveux et ongles.",
+      "phototherapy":"Traitement par lumière UVB pour le vitiligo, le psoriasis et l'eczéma.",
+      "cryolipolyse":"Réduction non chirurgicale des amas graisseux localisés par refroidissement.",
+      "hydrafacial":"Nettoyage profond, hydratation et renouvellement de la peau.",
+      "laser":"Épilation et rajeunissement doux adaptés à votre type de peau.",
+      "laser-hair-tattoo":"Épilation Alexandrit et détatouage/pigmentation par Q-switched selon peau et couleur.",
+      "surgery":"Retrait des grains de beauté, kystes et lésions bénignes en toute sécurité.",
+      "cosmetic":"Peeling, mésothérapie et laser esthétique pour taches et rajeunissement.",
+      "filler-botox":"Comblement des rides et restauration du volume du visage.",
+      "prp":"Stimulation naturelle de la repousse capillaire par plasma PRP.",
+      "trichoscope":"Examen précis du cuir chevelu et des cheveux pour un diagnostic ciblé."
+    };
+    H.services.forEach(function (sv) {
+      if (!sv._nameAr) { sv._nameAr = sv.name; sv._shortAr = sv.shortName; sv._descAr = sv.desc; }
+      if (isFr()) { sv.name = frTitles[sv.id] || sv._nameAr; sv.shortName = frShort[sv.id] || sv._shortAr; sv.desc = frDesc[sv.id] || sv._descAr; }
+      else { sv.name = sv._nameAr; sv.shortName = sv._shortAr; sv.desc = sv._descAr; }
+    });
+    H.faqs.forEach(function (f) {
+      if (!f._qAr) { f._qAr = f.q; f._aAr = f.a; }
+    });
+    var frFaq = {
+      "كيف أحجز موعدًا في العيادة؟": {q:"Comment prendre rendez-vous ?", a:"Pour les examens et le suivi (consultation dermatologique) : réservez via l'application les samedi et mardi à partir de 08h00 selon disponibilité (choisir service puis médecin puis lien). Les autres services se réservent directement par téléphone/WhatsApp : 029 58 68 68 / 0799 60 56 13."},
+      "هل يمكنني اختيار وقت الموعد؟": {q:"Puis-je choisir l'heure du rendez-vous ?", a:"Oui. Pour la consultation/suivi, le lien Zcal du médecin affiche les créneaux disponibles. Pour les autres services, l'heure est confirmée avec la clinique."},
+      "ما هي أوقات عمل العيادة؟": {q:"Quels sont les horaires de la clinique ?", a:"La clinique est ouverte du samedi au jeudi, de 08h30 à 14h00. Fermée le vendredi."},
+      "هل يمكن حجز العمليات والليزر عبر التطبيق؟": {q:"Peut-on réserver chirurgie/laser via l'application ?", a:"Ces services se demandent par contact direct (WhatsApp/téléphone). Les rendez-vous chirurgie/laser/esthétique sont confirmés par téléphone uniquement."},
+      "ماذا أحضر معي إلى الموعد؟": {q:"Que dois-je apporter au rendez-vous ?", a:"Apportez votre pièce d'identité/carte médicale, la liste des médicaments et tout examen précédent. Arrivez 10 à 15 minutes à l'avance."},
+      "كيف أعدّل موعدي أو ألغيه؟": {q:"Comment modifier ou annuler mon rendez-vous ?", a:"Vous pouvez gérer le RDV via le même lien Zcal, ou contacter la clinique au 029 58 68 68 / WhatsApp."},
+      "هل بياناتي ومعلوماتي الطبية محفوظة؟": {q:"Mes données médicales sont-elles protégées ?", a:"Cette application ne stocke pas vos données de réservation sur votre appareil. Les données saisies sur Zcal sont gérées par la politique de confidentialité de Zcal."}
+    };
+    H.faqs.forEach(function (f) {
+      var fr = frFaq[f._qAr];
+      if (isFr() && fr) { f.q = fr.q; f.a = fr.a; } else { f.q = f._qAr; f.a = f._aAr; }
+    });
+    renderServices(); renderBookingLinks(); renderFaq(); renderBookingSteps(); renderBooking(); renderPromises(); renderAppointments();
+    var status = $("#openStatus .status-pill__text"); if (status && isFr()) status.textContent = tr("status_checking");
+  }
+  function toggleLang() {
+    currentLang = isFr() ? "ar" : "fr";
+    try { localStorage.setItem(LANG_KEY, currentLang); } catch (e) {}
+    applyStaticI18n();
+  }
+
   function handleAction(event) {
     var trigger = event.target.closest ? event.target.closest("[data-action]") : null;
     if (!trigger) return;
     var action = trigger.dataset.action;
 
     switch (action) {
+      case "toggle-lang":
+        toggleLang();
+        break;
+
       case "toggle-theme":
         toggleTheme();
         break;

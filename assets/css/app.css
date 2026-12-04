@@ -1,5 +1,5 @@
 /* ==========================================================================
-   عيادة الحكيم — نظام التصميم
+   عيادة الحكيم عبد العزيز م — نظام التصميم
    ملف الأنماط الكامل: الهوية، الترويسة، الأقسام، معالج الحجز، المواعيد، النوافذ
    ========================================================================== */
 
@@ -5028,3 +5028,18 @@ select.field__control {
   .assistant-fab { width: 56px; height: 56px; padding: 0; justify-content: center; border-radius: 50%; inset-inline-end: 14px; bottom: calc(86px + env(safe-area-inset-bottom)); }
   .assistant-panel { inset-inline-end: 8px; left: 8px; width: auto; bottom: calc(150px + env(safe-area-inset-bottom)); max-height: min(62vh, 620px); }
 }
+/* Language toggle */
+.lang-btn {
+  min-width: 42px;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.lang-btn:hover { background: var(--brand-tint); border-color: var(--brand); color: var(--brand); }
+[dir="ltr"] body { font-family: "Cairo", "Segoe UI", Tahoma, sans-serif; }
