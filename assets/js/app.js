@@ -65,7 +65,9 @@
     booking_note_label:{ar:"ملاحظة مواعيد الحجز",fr:"Note sur les rendez-vous"},
     quick_consult:{ar:"حجز الاستشارة",fr:"Réservation consultation"},quick_consult_title:{ar:"احجز موعدك مع الطبيب المناسب",fr:"Réservez avec le bon médecin"},quick_consult_desc:{ar:"الاستشارة، المتابعة وتساقط الشعر تُحجز بالتطبيق عبر منصة زكال — وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"Consultation, suivi et chute de cheveux via Zcal. Les autres services par WhatsApp ou téléphone."},
     dr_abdelaziz:{ar:"د. عبد العزيز",fr:"Dr. Abdelaziz"},assistant_derm:{ar:"أخصائية الجلد",fr:"Assistante dermato"},
-    map_location:{ar:"موقع العيادة",fr:"Localisation"}
+    map_location:{ar:"موقع العيادة",fr:"Localisation"},
+    share_app:{ar:"مشاركة التطبيق",fr:"Partager l'application"},
+    share_app_copied:{ar:"تم نسخ الرابط",fr:"Lien copié"}
   };
   function tr(key){ var e=I18N[key]; return e ? (isFr()?e.fr:e.ar) : key; }
 
@@ -818,6 +820,46 @@
     if (bannerScheduled || installDismissed() || isStandalone()) return;
     bannerScheduled = true;
     window.setTimeout(showInstallBanner, 4200);
+  }
+
+  async function shareApp(trigger) {
+    var url = (document.querySelector('link[rel="canonical"]') || {}).href || "https://myapp47000-bio.github.io/Dr-MED-ABDELAZIZ-DERMATOLOG/";
+    var title = (H && H.clinic && H.clinic.name) ? H.clinic.name : document.title;
+    var text = isFr()
+      ? "Application de la Clinique El Hakim — prise de rendez-vous et services."
+      : "تطبيق عيادة الحكيم — الحجز والخدمات.";
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: title, text: text, url: url });
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      /* fall through to clipboard */
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("success", tr("share_app"), tr("share_app_copied"));
+    } catch (err) {
+      var ta = document.createElement("textarea");
+      ta.value = url;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "absolute";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); toast("success", tr("share_app"), tr("share_app_copied")); }
+      catch (e) { window.prompt(tr("share_app"), url); }
+      document.body.removeChild(ta);
+    }
+    if (trigger) {
+      var span = trigger.querySelector("span");
+      if (span) {
+        var old = span.textContent;
+        span.textContent = tr("share_app_copied");
+        setTimeout(function () { span.textContent = old; }, 1800);
+      }
+    }
   }
 
   function handleInstall() {
@@ -2405,6 +2447,7 @@
     setText('.slot-banner .eyebrow','quick_consult'); setText('#quickBookingTitle','quick_consult_title'); setText('.slot-banner__copy small','quick_consult_desc');
     setBtnText('.slot-banner__actions a.btn--gold','dr_abdelaziz'); setBtnText('.slot-banner__actions a.btn--ghost-light','assistant_derm');
     setBtnText('#mapLocationBtn','map_location');
+    var shareBtn = $('#shareAppBtn span'); if (shareBtn) shareBtn.textContent = tr('share_app');
     var langBtn = $('[data-action="toggle-lang"]'); if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
     $$("#booking .booking-note, #appointments .booking-note, #faq .booking-note").forEach(function (n) {
       var strong = n.querySelector("strong"), p = n.querySelector("p");
@@ -2489,6 +2532,10 @@
         try { localStorage.setItem(INSTALL_KEY, "1"); } catch (err) { /* ignore */ }
         break;
       }
+
+      case "share-app":
+        shareApp(trigger);
+        break;
 
       case "start-booking": {
         var serviceId = trigger.dataset.service || "";
