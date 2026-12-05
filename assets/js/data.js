@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.22",
+    version: "1.1.23",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
@@ -81,6 +81,26 @@ window.HAKIM = {
           src: "assets/img/services/hair-trichoscope.jpg",
           alt: "جهاز Trichoscope لفحص الشعر وفروة الرأس في عيادة الحكيم عبد العزيز م",
           caption: "فحص دقيق للشعر وفروة الرأس بجهاز Trichoscope"
+        }
+      ]
+    },
+    {
+      id: "mesotherapy-hair",
+      name: "الميزوثيرابي لعلاج تساقط الشعر (Mésotherapy)",
+      shortName: "ميزوثيرابي الشعر",
+      icon: "syringe",
+      duration: 30,
+      mode: "contact",
+      desc: "جلسات ميزوثيرابي لفروة الرأس لتحفيز البصيلات وتقوية الشعر والحد من التساقط، بمواد علاجية مختارة حسب الحالة.",
+      tags: ["Mésotherapy", "تساقط الشعر", "فروة الرأس"],
+      accent: "teal",
+      images: [
+        {
+          src: "assets/img/services/mesotherapy.jpg",
+          width: 1000,
+          height: 750,
+          alt: "جلسة ميزوثيرابي لعلاج تساقط الشعر في عيادة الحكيم عبد العزيز م",
+          caption: "الميزوثيرابي لفروة الرأس لتحفيز البصيلات والحد من تساقط الشعر"
         }
       ]
     },

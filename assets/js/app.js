@@ -2417,9 +2417,9 @@
     var frTitles = {
       "consultation":"Consultation dermatologique et suivi","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial",
       "laser":"Épilation laser Soprano","laser-hair-tattoo":"Épilation laser, tatouage et pigmentation (Alexandrit & Q-switched)","surgery":"Chirurgie dermatologique",
-      "cosmetic":"Esthétique dermatologique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP cheveux","hair":"Traitement de la chute des cheveux","trichoscope":"Trichoscope"
+      "cosmetic":"Esthétique dermatologique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP cheveux","hair":"Traitement de la chute des cheveux","mesotherapy-hair":"Mésothérapie capillaire (chute de cheveux)","trichoscope":"Trichoscope"
     };
-    var frShort = {"consultation":"Consultation","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial","laser":"Laser Soprano","laser-hair-tattoo":"Laser cheveux/tatouage/pigmentation","surgery":"Chirurgie","cosmetic":"Esthétique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP","hair":"Chute de cheveux","trichoscope":"Trichoscope"};
+    var frShort = {"consultation":"Consultation","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial","laser":"Laser Soprano","laser-hair-tattoo":"Laser cheveux/tatouage/pigmentation","surgery":"Chirurgie","cosmetic":"Esthétique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP","hair":"Chute de cheveux","mesotherapy-hair":"Mésothérapie cheveux","trichoscope":"Trichoscope"};
     var frDesc = {
       "consultation":"Diagnostic précis et plan de traitement pour les maladies de la peau, cheveux et ongles.",
       "phototherapy":"Traitement par lumière UVB pour le vitiligo, le psoriasis et l'eczéma.",
@@ -2432,6 +2432,7 @@
       "filler":"Comblement des rides et restauration du volume du visage.","filler-botox":"Comblement des rides et restauration du volume du visage.",
       "prp":"Stimulation naturelle de la repousse capillaire par plasma PRP.",
       "hair":"Diagnostic des causes de la chute et plan de traitement (médicaments et séances). Réservation via l'application.",
+      "mesotherapy-hair":"Séances de mésothérapie du cuir chevelu pour stimuler les follicules et réduire la chute. Réservation par téléphone/WhatsApp.",
       "trichoscope":"Examen précis du cuir chevelu et des cheveux pour un diagnostic ciblé."
     };
     H.services.forEach(function (sv) {
