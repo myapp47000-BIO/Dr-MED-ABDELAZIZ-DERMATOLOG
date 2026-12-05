@@ -36,7 +36,7 @@
     book_now_cta:{ar:"إحجز الآن",fr:"Réserver maintenant"},explore_services:{ar:"استكشف الخدمات",fr:"Voir les services"},download_app:{ar:"تنزيل التطبيق",fr:"Télécharger l'app"},
     trust_1:{ar:"حجز مباشر أو بالتطبيق",fr:"Réservation directe ou via l'app"},trust_2:{ar:"اختيار الوقت",fr:"Choix de l'horaire"},trust_3:{ar:"خصوصية تامة",fr:"Confidentialité"},
     services_eyebrow:{ar:"خدماتنا",fr:"Nos services"},services_title:{ar:"عناية متكاملة لبشرتك",fr:"Des soins complets pour votre peau"},services_desc:{ar:"من الاستشارة الطبية الدقيقة إلى الجراحة والتجميل والليزر، كل ما تحتاجه بشرتك في مكان واحد.",fr:"De la consultation médicale à la chirurgie, l'esthétique et le laser : tout au même endroit."},
-    how_eyebrow:{ar:"خطوات بسيطة",fr:"Étapes simples"},how_title:{ar:"الحجز في خطوات بسيطة",fr:"Réserver en quelques étapes"},how_desc:{ar:"الاستشارة الجلدية تُحجز بالتطبيق مع اختيار الطبيب، وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"La consultation se réserve dans l'application. Les autres services par WhatsApp ou téléphone."},
+    how_eyebrow:{ar:"خطوات بسيطة",fr:"Étapes simples"},how_title:{ar:"الحجز في خطوات بسيطة",fr:"Réserver en quelques étapes"},how_desc:{ar:"الاستشارة وتساقط الشعر تُحجز بالتطبيق مع اختيار الطبيب، وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"La consultation et la chute de cheveux se réservent dans l'application. Les autres services par WhatsApp ou téléphone."},
     step1_t:{ar:"اختر الخدمة",fr:"Choisissez le service"},step1_d:{ar:"استشارة جلدية ومتابعة، أو إحدى خدمات العناية والليزر والتجميل.",fr:"Consultation dermatologique ou autre service de soin, laser et esthétique."},
     step2_t:{ar:"اختر الطريقة",fr:"Choisissez le mode"},step2_d:{ar:"للاستشارة: اختر الطبيب بالتطبيق. للخدمات الأخرى: احجز مباشرة عبر واتساب أو الهاتف.",fr:"Consultation : choisissez le médecin dans l'app. Autres services : WhatsApp ou téléphone."},
     step3_t:{ar:"أكمل الحجز",fr:"Confirmez"},step3_d:{ar:"أكمل اختيار الوقت على رابط زكال للاستشارة، أو نسّق موعدك مباشرة مع العيادة.",fr:"Choisissez l'horaire sur Zcal, ou contactez directement la clinique."},
@@ -45,7 +45,7 @@
     about_l1:{ar:"تشخيص دقيق وخطة علاج واضحة",fr:"Diagnostic précis et plan clair"},about_l2:{ar:"متابعة شخصية بعد الجلسات والعمليات",fr:"Suivi personnalisé après les séances"},about_l3:{ar:"مواعيد منظمة واحترام لوقت المريض",fr:"Rendez-vous organisés"},
     fact_days:{ar:"أيام العمل",fr:"Jours"},fact_hours:{ar:"التوقيت",fr:"Horaires"},fact_city:{ar:"المدينة",fr:"Ville"},fact_days_v:{ar:"السبت – الخميس",fr:"Samedi – Jeudi"},fact_hours_v:{ar:"08:30 – 14:00",fr:"08:30 – 14:00"},fact_city_v:{ar:"غرداية",fr:"Ghardaïa"},
     visit_clinic:{ar:"زور العيادة",fr:"Visiter la clinique"},book_consult:{ar:"احجز استشارتك",fr:"Réserver"},
-    booking_eyebrow:{ar:"حجز إلكتروني",fr:"Réservation en ligne"},booking_title:{ar:"احجز استشارتك أو تواصل مع العيادة",fr:"Réservez ou contactez la clinique"},booking_desc:{ar:"اختر الخدمة: الاستشارة الجلدية والمتابعة تُكمل حجزها داخل التطبيق، وبقية الخدمات تُوجَّه إلى واتساب أو هاتف العيادة.",fr:"La consultation/suivi se réserve dans l'app, les autres services via WhatsApp ou téléphone."},
+    booking_eyebrow:{ar:"حجز إلكتروني",fr:"Réservation en ligne"},booking_title:{ar:"احجز استشارتك أو تواصل مع العيادة",fr:"Réservez ou contactez la clinique"},booking_desc:{ar:"اختر الخدمة: الاستشارة، المتابعة وتساقط الشعر تُحجز داخل التطبيق، وبقية الخدمات تُوجَّه إلى واتساب أو هاتف العيادة.",fr:"Consultation, suivi et chute de cheveux se réservent dans l'app ; les autres services via WhatsApp ou téléphone."},
     note_title:{ar:"ملاحظة",fr:"Remarque"},note_text:{ar:"نعلم كافة الزوار أن أيام الحجز للفحوصات والمتابعة تتم عبر التطبيق أيام السبت والثلاثاء ابتداءً من الساعة 08:00 صباحًا حسب الأماكن المتاحة، أما الخدمات الأخرى عبر أرقام الهاتف العيادة. وأدام الله لكم الصحة والعافية.",fr:"Les RDV examens/suivi se font via l'application les samedi et mardi à partir de 08h00 selon disponibilité. Les autres services par téléphone de la clinique."},
     links_eyebrow:{ar:"روابط الحجز",fr:"Liens de réservation"},links_title:{ar:"احجز أو تابع موعدك مباشرة",fr:"Réservez ou gérez votre RDV"},links_desc:{ar:"روابط الحجز الرسمية لكل طبيب. استخدم نفس الرابط لعرض موعدك أو تعديله أو إلغائه.",fr:"Liens officiels pour chaque médecin. Utilisez le même lien pour modifier ou annuler."},
     new_booking:{ar:"حجز جديد",fr:"Nouveau RDV"},
@@ -63,7 +63,7 @@
     quick_hours:{ar:"أوقات العمل",fr:"Horaires"},quick_days:{ar:"السبت – الخميس",fr:"Samedi – Jeudi"},quick_location:{ar:"الموقع",fr:"Lieu"},quick_city:{ar:"غرداية",fr:"Ghardaïa"},quick_country:{ar:"الجزائر",fr:"Algérie"},quick_call:{ar:"اتصل بنا",fr:"Appelez-nous"},quick_or:{ar:"أو 0799 60 56 13",fr:"ou 0799 60 56 13"},
     quick_booking_methods:{ar:"طرق الحجز",fr:"Modes de réservation"},quick_booking_direct:{ar:"حجز مباشر أو بالتطبيق",fr:"Directe ou via l'app"},quick_booking_consult:{ar:"استشارة أو تواصل",fr:"Consultation ou contact"},
     booking_note_label:{ar:"ملاحظة مواعيد الحجز",fr:"Note sur les rendez-vous"},
-    quick_consult:{ar:"حجز الاستشارة",fr:"Réservation consultation"},quick_consult_title:{ar:"احجز استشارتك مع الطبيب المناسب",fr:"Réservez avec le bon médecin"},quick_consult_desc:{ar:"الاستشارة الجلدية والمتابعة تُحجز بالتطبيق عبر منصة زكال — وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"Consultation/suivi via Zcal. Autres services par WhatsApp ou téléphone."},
+    quick_consult:{ar:"حجز الاستشارة",fr:"Réservation consultation"},quick_consult_title:{ar:"احجز موعدك مع الطبيب المناسب",fr:"Réservez avec le bon médecin"},quick_consult_desc:{ar:"الاستشارة، المتابعة وتساقط الشعر تُحجز بالتطبيق عبر منصة زكال — وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"Consultation, suivi et chute de cheveux via Zcal. Les autres services par WhatsApp ou téléphone."},
     dr_abdelaziz:{ar:"د. عبد العزيز",fr:"Dr. Abdelaziz"},assistant_derm:{ar:"أخصائية الجلد",fr:"Assistante dermato"},
     map_location:{ar:"موقع العيادة",fr:"Localisation"}
   };
@@ -2416,21 +2416,22 @@
     if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
     var frTitles = {
       "consultation":"Consultation dermatologique et suivi","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial",
-      "laser":"Épilation laser Soprano","laser-hair-tattoo":"Épilation laser & tatouage (Alexandrit & Q-switched)","surgery":"Chirurgie dermatologique",
-      "cosmetic":"Esthétique dermatologique","filler-botox":"Filler & Botox","prp":"PRP cheveux","trichoscope":"Trichoscope"
+      "laser":"Épilation laser Soprano","laser-hair-tattoo":"Épilation laser, tatouage et pigmentation (Alexandrit & Q-switched)","surgery":"Chirurgie dermatologique",
+      "cosmetic":"Esthétique dermatologique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP cheveux","hair":"Traitement de la chute des cheveux","trichoscope":"Trichoscope"
     };
-    var frShort = {"consultation":"Consultation","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial","laser":"Laser Soprano","laser-hair-tattoo":"Laser cheveux/tatouage","surgery":"Chirurgie","cosmetic":"Esthétique","filler-botox":"Filler & Botox","prp":"PRP","trichoscope":"Trichoscope"};
+    var frShort = {"consultation":"Consultation","phototherapy":"Photothérapie","cryolipolyse":"Cryolipolyse","hydrafacial":"Hydrafacial","laser":"Laser Soprano","laser-hair-tattoo":"Laser cheveux/tatouage/pigmentation","surgery":"Chirurgie","cosmetic":"Esthétique","filler":"Filler & Botox","filler-botox":"Filler & Botox","prp":"PRP","hair":"Chute de cheveux","trichoscope":"Trichoscope"};
     var frDesc = {
       "consultation":"Diagnostic précis et plan de traitement pour les maladies de la peau, cheveux et ongles.",
       "phototherapy":"Traitement par lumière UVB pour le vitiligo, le psoriasis et l'eczéma.",
       "cryolipolyse":"Réduction non chirurgicale des amas graisseux localisés par refroidissement.",
       "hydrafacial":"Nettoyage profond, hydratation et renouvellement de la peau.",
       "laser":"Épilation et rajeunissement doux adaptés à votre type de peau.",
-      "laser-hair-tattoo":"Épilation Alexandrit et détatouage/pigmentation par Q-switched selon peau et couleur.",
+      "laser-hair-tattoo":"Épilation Alexandrit, détatouage et pigmentation par Q-switched selon peau et couleur.",
       "surgery":"Retrait des grains de beauté, kystes et lésions bénignes en toute sécurité.",
       "cosmetic":"Peeling, mésothérapie et laser esthétique pour taches et rajeunissement.",
-      "filler-botox":"Comblement des rides et restauration du volume du visage.",
+      "filler":"Comblement des rides et restauration du volume du visage.","filler-botox":"Comblement des rides et restauration du volume du visage.",
       "prp":"Stimulation naturelle de la repousse capillaire par plasma PRP.",
+      "hair":"Diagnostic des causes de la chute et plan de traitement (médicaments et séances). Réservation via l'application.",
       "trichoscope":"Examen précis du cuir chevelu et des cheveux pour un diagnostic ciblé."
     };
     H.services.forEach(function (sv) {

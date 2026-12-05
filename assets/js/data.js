@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.21",
+    version: "1.1.22",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
@@ -63,6 +63,24 @@ window.HAKIM = {
           height: 404,
           alt: "طبيب يشرح نتائج الفحص لمريض داخل عيادة الحكيم عبد العزيز م",
           caption: "استشارة جلدية: مناقشة نتائج الفحص ووضع خطة العلاج"
+        }
+      ]
+    },
+    {
+      id: "hair",
+      name: "علاج تساقط الشعر",
+      shortName: "تساقط الشعر",
+      icon: "leaf",
+      duration: 20,
+      mode: "online",
+      desc: "تشخيص أسباب التساقط ووضع خطة علاج تجمع بين الأدوية والجلسات الداعمة. احجز بالتطبيق واختر الطبيب.",
+      tags: ["تشخيص", "جلسات", "عناية"],
+      accent: "mint",
+      images: [
+        {
+          src: "assets/img/services/hair-trichoscope.jpg",
+          alt: "جهاز Trichoscope لفحص الشعر وفروة الرأس في عيادة الحكيم عبد العزيز م",
+          caption: "فحص دقيق للشعر وفروة الرأس بجهاز Trichoscope"
         }
       ]
     },
@@ -145,8 +163,8 @@ window.HAKIM = {
     },
     {
       id: "laser-hair-tattoo",
-      name: "ليزر إزالة الشعر والوشم (Alexandrit & Q-switched)",
-      shortName: "ليزر الشعر والوشم",
+      name: "ليزر إزالة الشعر والوشم والتصبغات (Alexandrit & Q-switched)",
+      shortName: "ليزر الشعر والوشم والتصبغات",
       icon: "laser",
       duration: 30,
       mode: "contact",
@@ -253,24 +271,6 @@ window.HAKIM = {
           caption: "البلازما الغنية بالصفائح PRP لتحفيز بصيلات الشعر وتقوية الشعر"
         }
       ]
-    },
-    {
-      id: "hair",
-      name: "علاج تساقط الشعر",
-      shortName: "تساقط الشعر",
-      icon: "leaf",
-      duration: 20,
-      mode: "contact",
-      desc: "تشخيص أسباب التساقط ووضع خطة علاج تجمع بين الأدوية والجلسات الداعمة.",
-      tags: ["تشخيص", "جلسات", "عناية"],
-      accent: "mint",
-      images: [
-        {
-          src: "assets/img/services/hair-trichoscope.jpg",
-          alt: "جهاز Trichoscope لفحص الشعر وفروة الرأس في عيادة الحكيم عبد العزيز م",
-          caption: "فحص دقيق للشعر وفروة الرأس بجهاز Trichoscope"
-        }
-      ]
     }
   ],
 
@@ -281,7 +281,7 @@ window.HAKIM = {
       role: "أخصائي أمراض وجراحة الجلد",
       initials: "ع",
       note: "مؤسس العيادة",
-      services: ["consultation"],
+      services: ["consultation", "hair"],
       availability: "جميع أيام العمل",
       bookingUrl: "https://zcal.co/drabdelazizmed/rdv15min",
       bookingLabel: "حجز استشارة جلدية"
@@ -292,7 +292,7 @@ window.HAKIM = {
       role: "أخصائية مستخلفة",
       initials: "أ",
       note: "حسب التوفر",
-      services: ["consultation"],
+      services: ["consultation", "hair"],
       availability: "حسب توفر الأخصائية",
       bookingUrl: "https://zcal.co/clinicdrabdelazizmed/rdvconsultation/",
       bookingLabel: "حجز استشارة مع الأخصائية"
