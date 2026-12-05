@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.23",
+    version: "1.1.24",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
@@ -97,8 +97,8 @@ window.HAKIM = {
       images: [
         {
           src: "assets/img/services/mesotherapy.jpg",
-          width: 1000,
-          height: 750,
+          width: 735,
+          height: 413,
           alt: "جلسة ميزوثيرابي لعلاج تساقط الشعر في عيادة الحكيم عبد العزيز م",
           caption: "الميزوثيرابي لفروة الرأس لتحفيز البصيلات والحد من تساقط الشعر"
         }
