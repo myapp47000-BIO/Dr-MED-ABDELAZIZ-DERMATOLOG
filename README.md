@@ -147,7 +147,7 @@ assets/js/data.js
 عند تغيير الملفات، ارفع رقم النسخة في `sw.js`:
 
 ```js
-var CACHE_NAME = "hakim-clinic-v1.1.20";
+var CACHE_NAME = "hakim-clinic-v1.1.21";
 ```
 
 وإلا فقد يستمر المتصفح في عرض نسخة قديمة من الأصول.

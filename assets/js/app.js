@@ -64,7 +64,8 @@
     quick_booking_methods:{ar:"طرق الحجز",fr:"Modes de réservation"},quick_booking_direct:{ar:"حجز مباشر أو بالتطبيق",fr:"Directe ou via l'app"},quick_booking_consult:{ar:"استشارة أو تواصل",fr:"Consultation ou contact"},
     booking_note_label:{ar:"ملاحظة مواعيد الحجز",fr:"Note sur les rendez-vous"},
     quick_consult:{ar:"حجز الاستشارة",fr:"Réservation consultation"},quick_consult_title:{ar:"احجز استشارتك مع الطبيب المناسب",fr:"Réservez avec le bon médecin"},quick_consult_desc:{ar:"الاستشارة الجلدية والمتابعة تُحجز بالتطبيق عبر منصة زكال — وبقية الخدمات تُحجز مباشرة عبر واتساب أو هاتف العيادة.",fr:"Consultation/suivi via Zcal. Autres services par WhatsApp ou téléphone."},
-    dr_abdelaziz:{ar:"د. عبد العزيز",fr:"Dr. Abdelaziz"},assistant_derm:{ar:"أخصائية الجلد",fr:"Assistante dermato"}
+    dr_abdelaziz:{ar:"د. عبد العزيز",fr:"Dr. Abdelaziz"},assistant_derm:{ar:"أخصائية الجلد",fr:"Assistante dermato"},
+    map_location:{ar:"موقع العيادة",fr:"Localisation"}
   };
   function tr(key){ var e=I18N[key]; return e ? (isFr()?e.fr:e.ar) : key; }
 
@@ -2403,6 +2404,7 @@
     setText('.quick-item:nth-child(4) small','quick_booking_methods'); setText('.quick-item:nth-child(4) strong','quick_booking_direct'); setText('.quick-item:nth-child(4) div span','quick_booking_consult');
     setText('.slot-banner .eyebrow','quick_consult'); setText('#quickBookingTitle','quick_consult_title'); setText('.slot-banner__copy small','quick_consult_desc');
     setBtnText('.slot-banner__actions a.btn--gold','dr_abdelaziz'); setBtnText('.slot-banner__actions a.btn--ghost-light','assistant_derm');
+    setBtnText('#mapLocationBtn','map_location');
     var langBtn = $('[data-action="toggle-lang"]'); if (langBtn) { langBtn.textContent = isFr() ? "AR" : "FR"; langBtn.setAttribute("aria-label", isFr() ? "Passer en arabe" : "Changer la langue"); }
     $$("#booking .booking-note, #appointments .booking-note, #faq .booking-note").forEach(function (n) {
       var strong = n.querySelector("strong"), p = n.querySelector("p");

@@ -5,7 +5,7 @@
    ========================================================================== */
 window.HAKIM = {
   meta: {
-    version: "1.1.20",
+    version: "1.1.21",
     lastReviewed: "2026-12-03",
     source: "https://www.jotform.com/app/233532896322560"
   },
@@ -28,7 +28,7 @@ window.HAKIM = {
     mapEmbed:
       "https://www.openstreetmap.org/export/embed.html?bbox=3.6649%2C32.4809%2C3.6969%2C32.4949&layer=mapnik&marker=32.48786%2C3.68092",
     mapLink:
-      "https://www.google.com/maps/search/?api=1&query=32.48786,3.68092",
+      "https://maps.app.goo.gl/TLqCYdouyLeLRmDK8",
     hours: {
       opens: "08:30",
       closes: "14:00",

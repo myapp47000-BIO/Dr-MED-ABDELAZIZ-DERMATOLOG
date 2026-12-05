@@ -5026,7 +5026,43 @@ select.field__control {
 @media (max-width: 700px) {
   .assistant-fab span { display: none; }
   .assistant-fab { width: 56px; height: 56px; padding: 0; justify-content: center; border-radius: 50%; inset-inline-end: 14px; bottom: calc(86px + env(safe-area-inset-bottom)); }
-  .assistant-panel { inset-inline: 8px; width: auto; bottom: calc(150px + env(safe-area-inset-bottom)); max-height: min(62vh, 620px); }
+  .assistant-panel {
+    inset-inline: 8px;
+    width: auto;
+    bottom: calc(148px + env(safe-area-inset-bottom));
+    max-height: min(60dvh, 560px);
+    border-radius: 20px;
+  }
+  .assistant-panel__head { padding: 12px 14px; gap: 10px; }
+  .assistant-panel__brand { gap: 10px; }
+  .assistant-panel__avatar { width: 38px; height: 38px; border-radius: 12px; }
+  .assistant-panel__avatar .icon { width: 20px; height: 20px; }
+  .assistant-panel__head strong { font-size: 0.94rem; }
+  .assistant-panel__head small { font-size: 0.68rem; line-height: 1.6; margin-top: 2px; }
+  .assistant-panel__body { padding: 12px; min-height: 120px; max-height: none; gap: 8px; }
+  .assistant-msg { max-width: 94%; padding: 10px 12px; font-size: 0.82rem; line-height: 1.75; border-radius: 14px; }
+  .assistant-msg__links a, .assistant-msg__links button { min-height: 36px; padding: 7px 10px; font-size: 0.72rem; }
+  .assistant-suggestions { padding: 0 12px 10px; gap: 6px; }
+  .assistant-chip { min-height: 38px; padding: 7px 12px; font-size: 0.72rem; }
+  .assistant-form { padding: 10px 12px; gap: 8px; }
+  .assistant-input { min-height: 44px; padding: 9px 12px; font-size: 0.86rem; }
+  .assistant-send { width: 44px; height: 44px; border-radius: 12px; }
+}
+@media (max-width: 400px) {
+  .assistant-panel {
+    inset-inline: 6px;
+    bottom: calc(146px + env(safe-area-inset-bottom));
+    max-height: min(58dvh, 500px);
+    border-radius: 18px;
+  }
+  .assistant-panel__head small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .assistant-msg { font-size: 0.8rem; }
+  .assistant-chip { font-size: 0.7rem; padding: 7px 10px; }
 }
 /* Language toggle */
 .lang-btn {
